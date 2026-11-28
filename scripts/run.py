@@ -36,6 +36,20 @@ def print_banner():
     print()
 
 
+def _validated_bind(host, port):
+    """Only a hostname of "localhost" or a literal IP address, and a TCP port, reach the app command."""
+    import ipaddress
+
+    if not 1 <= int(port) <= 65535:
+        sys.exit(f"❌ Invalid port: {port}")
+    if host == "localhost":
+        return "localhost", int(port)
+    try:
+        return str(ipaddress.ip_address(host)), int(port)
+    except ValueError:
+        sys.exit(f"❌ Invalid host: {host!r}. Use localhost or an IP address such as 127.0.0.1 or 0.0.0.0.")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Deepfake Image Detection — End-to-End System",
@@ -105,7 +119,7 @@ def main():
             "num_workers": args.num_workers,
         }
 
-        model, history = train_model(config)
+        _, history = train_model(config)
         plot_training_curves(history)
 
     elif args.mode == "evaluate":
@@ -166,13 +180,16 @@ def main():
         print("=" * 40)
 
     elif args.mode == "app":
+        import shlex
         import subprocess
 
+        host, port = _validated_bind(args.host, args.port)
         app_path = Path(__file__).with_name("app.py")
-        print(f"🚀 Launching Gradio app on http://{args.host}:{args.port}")
+        print(f"🚀 Launching Gradio app on http://{host}:{port}")
         try:
+            # No shell is used, and host/port are validated above; quoting is defence in depth.
             subprocess.run(
-                [sys.executable, str(app_path), f"--server_port={args.port}", f"--host={args.host}"],
+                [sys.executable, str(app_path), f"--server_port={shlex.quote(str(port))}", f"--host={shlex.quote(host)}"],
                 cwd=str(ROOT),
                 check=True,
             )

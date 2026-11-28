@@ -15,6 +15,8 @@ services:
       MODEL_PATH: /app/models/best_model.pth
       UPLOAD_DIR: /tmp/deepfake-uploads
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      # Required: the API refuses requests in production without it.
+      API_KEY: ${API_KEY:?Set API_KEY (a long random value) before starting}
     volumes:
       - ./models:/app/models:ro
       - backend-logs:/app/deepfake-mern/server/logs
@@ -28,6 +30,8 @@ services:
     build:
       context: .
       dockerfile: deepfake-mern/client/Dockerfile.prod
+      args:
+        VITE_API_KEY: ${API_KEY}
     ports:
       - "80:80"
       - "443:443"

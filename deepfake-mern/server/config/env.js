@@ -44,6 +44,8 @@ export function loadEnv() {
     AUDIT_LOG_FILE: resolveFromServer(process.env.AUDIT_LOG_FILE, 'logs/validation-failures.jsonl'),
     // NFR-7: consent decisions (no image data) are appended here.
     CONSENT_LOG_FILE: resolveFromServer(process.env.CONSENT_LOG_FILE, 'logs/consent.jsonl'),
+    // Key the web app sends in "X-API-Key" for the API endpoints (open in development when unset).
+    API_KEY: process.env.API_KEY || '',
     // Bearer token for admin-only endpoints; admin endpoints are disabled when unset.
     ADMIN_TOKEN: process.env.ADMIN_TOKEN || '',
     // NFR-3: serve HTTPS (TLS 1.3 only) when both files are configured.

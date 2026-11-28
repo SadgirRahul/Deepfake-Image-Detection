@@ -94,7 +94,8 @@ function App() {
       setResult(analysis);
       setCheckedAt(new Date(timestamp).toLocaleString());
 
-      const thumbnail = await createThumbnail(previewUrl);
+      // History works without a thumbnail; never report it as a failed analysis.
+      const thumbnail = await createThumbnail(previewUrl).catch(() => '');
       updateHistory((current) => [{
         id: newId(),
         timestamp,

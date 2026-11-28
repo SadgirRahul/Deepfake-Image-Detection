@@ -7,6 +7,9 @@ RUN npm ci
 COPY deepfake-mern/client ./
 # Same-origin API: nginx proxies /api to the backend.
 ENV VITE_API_BASE_URL=
+# The API key is built into the client bundle (it identifies the app, it is not a user secret).
+ARG VITE_API_KEY=
+ENV VITE_API_KEY=$VITE_API_KEY
 RUN npm run build
 
 FROM nginx:1.27-alpine

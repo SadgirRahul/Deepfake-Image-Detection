@@ -390,7 +390,7 @@ def plot_training_curves(history=None, history_path=None, save_path=None):
 
     epochs = range(1, len(history["train_loss"]) + 1)
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+    _, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
 
     # --- Loss ---
     ax1.plot(epochs, history["train_loss"], "b-o", markersize=3, label="Train Loss")
@@ -427,7 +427,8 @@ def plot_training_curves(history=None, history_path=None, save_path=None):
 # CLI entry point
 # =============================================================================
 
-if __name__ == "__main__":
+def main():
+    """Train the model from the command line."""
     parser = argparse.ArgumentParser(description="Train Deepfake Detector")
     parser.add_argument("--data_dir", default=DEFAULT_DATA_DIR, help="Dataset root (env: DATASET_DIR)")
     parser.add_argument("--save_dir", default=DEFAULT_MODELS_DIR, help="Model save dir (env: MODELS_DIR)")
@@ -457,5 +458,9 @@ if __name__ == "__main__":
         "num_workers": args.num_workers,
     }
 
-    model, history = train_model(config)
+    _, history = train_model(config)
     plot_training_curves(history)
+
+
+if __name__ == "__main__":
+    main()

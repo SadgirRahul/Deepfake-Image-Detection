@@ -11,6 +11,8 @@ services:
       PYTHON_EXECUTABLE: python3
       MODEL_PATH: /app/models/best_model.pth
       UPLOAD_DIR: /tmp/deepfake-uploads
+      # Optional in development: when unset the API is open (with a warning).
+      API_KEY: ${API_KEY:-}
     volumes:
       - ./models:/app/models:ro
     # Uploads never touch persistent storage (NFR-3, NFR-7).
@@ -26,5 +28,6 @@ services:
     environment:
       # The browser calls /api on the Vite server, which proxies to the backend container.
       VITE_DEV_API_TARGET: http://backend:5000
+      VITE_API_KEY: ${API_KEY:-}
     depends_on:
       - backend

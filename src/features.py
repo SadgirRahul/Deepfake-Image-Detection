@@ -334,7 +334,8 @@ def extract_all_features(image_input):
 # Quick test
 # =============================================================================
 
-if __name__ == "__main__":
+def main():
+    """Extract all features from one image given on the command line."""
     import sys
 
     if len(sys.argv) < 2:
@@ -352,3 +353,7 @@ if __name__ == "__main__":
             print(f"  ❌ {name:6s} → failed")
 
     print("\n🎉 Feature extraction complete!")
+
+
+if __name__ == "__main__":
+    main()

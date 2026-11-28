@@ -3,6 +3,8 @@ export const APP_NAME = import.meta.env.VITE_APP_NAME || 'DeepFake Image Detecto
 // Empty means "same origin": the Vite dev server proxies /api to the backend,
 // and in production nginx serves both behind one HTTPS origin.
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').toString().replace(/\/$/, '');
+// Sent as "X-API-Key" on every API call; must match API_KEY on the server.
+export const API_KEY = (import.meta.env.VITE_API_KEY || '').toString();
 
 // NFR-1: stop waiting for an analysis after this long.
 export const ANALYSIS_TIMEOUT_MS = Number(import.meta.env.VITE_ANALYSIS_TIMEOUT_MS || 30000);

@@ -23,6 +23,7 @@ Environment variables:
 from __future__ import annotations
 
 import argparse
+import functools
 import inspect
 import ipaddress
 import os
@@ -70,14 +71,10 @@ CATEGORY_DISPLAY = {
 # Predictor (loaded once)
 # =============================================================================
 
-_predictor: DeepfakePredictor | None = None
-
-
+@functools.lru_cache(maxsize=1)
 def get_predictor() -> DeepfakePredictor:
-    global _predictor
-    if _predictor is None:
-        _predictor = DeepfakePredictor(model_path=os.getenv("MODEL_PATH") or None, use_ela=True)
-    return _predictor
+    """Load the model once, on first use."""
+    return DeepfakePredictor(model_path=os.getenv("MODEL_PATH") or None, use_ela=True)
 
 
 def _validation_message(exc: ImageValidationError) -> str:
@@ -113,15 +110,15 @@ def on_capture(frame):
     return frame, frame, "Camera capture", "", *EMPTY_RESULTS
 
 
-def analyze_image(current_image, source_name, history):
+def analyze_image(image, image_name, history):
     """Run the analysis for the 'Check Image' button (FR-3 … FR-6)."""
     history = list(history or [])
-    if current_image is None:
+    if image is None:
         return (_alert("Please upload an image or take a photo first."), *EMPTY_RESULTS,
                 history, *_history_views(history))
 
     try:
-        result = get_predictor().analyze(current_image)
+        result = get_predictor().analyze(image)
     except ImageValidationError as exc:
         return (_alert(_validation_message(exc)), *EMPTY_RESULTS, history, *_history_views(history))
     except ModelLoadError as exc:
@@ -139,7 +136,7 @@ def analyze_image(current_image, source_name, history):
     history = ([{
         "id": uuid.uuid4().hex[:8],
         "timestamp": datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S"),
-        "source": source_name or "Image",
+        "source": image_name or "Image",
         "category": category,
         "confidence": round(confidence, 1),
     }] + history)[:HISTORY_LIMIT]

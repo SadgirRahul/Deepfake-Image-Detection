@@ -101,7 +101,7 @@ def _analyze(predictor, image_path):
         return 200, _serialize(result)
     except ImageValidationError as exc:
         return 400, {"code": exc.code, "message": exc.user_message}
-    except Exception as exc:  # noqa: BLE001 - must always answer with JSON
+    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught - must always answer with JSON
         print(f"analysis failed: {exc!r}", file=sys.stderr)
         return 500, {"code": "ANALYSIS_FAILED", "message": "The image could not be analysed. Please try again."}
 
@@ -114,7 +114,7 @@ def _emit(obj):
 def serve():
     try:
         predictor = _load_predictor()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         _emit({"ready": False, "error": {"code": "MODEL_UNAVAILABLE", "message": str(exc)}})
         sys.exit(1)
 
@@ -143,7 +143,7 @@ def serve():
 def single(image_path):
     try:
         predictor = _load_predictor()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         _emit({"error": {"code": "MODEL_UNAVAILABLE", "message": str(exc)}})
         sys.exit(1)
 

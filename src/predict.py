@@ -258,7 +258,7 @@ DISCLAIMER = "This is an automated estimate, not proof. Check important images w
 def describe_region(anomaly_map):
     """Return a phrase such as 'the upper left' for the strongest 3×3 cell."""
     cells = cv2.resize(anomaly_map.astype(np.float32), (3, 3), interpolation=cv2.INTER_AREA)
-    row, col = np.unravel_index(int(np.argmax(cells)), cells.shape)
+    row, col = divmod(int(np.argmax(cells)), cells.shape[1])
     vertical = ("upper", "middle", "lower")[row]
     horizontal = ("left", "center", "right")[col]
     if vertical == "middle" and horizontal == "center":

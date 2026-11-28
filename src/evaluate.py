@@ -245,7 +245,7 @@ def plot_category_matrix(category_results, save_path=None):
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
 
     table = category_results["table"]
-    fig, ax = plt.subplots(figsize=(10, 2 + 1.2 * len(table)))
+    _, ax = plt.subplots(figsize=(10, 2 + 1.2 * len(table)))
     sns.heatmap(
         table,
         annot=True,
@@ -278,7 +278,7 @@ def plot_roc_curve(y_true, y_prob, save_path=None):
     fpr, tpr, _ = roc_curve(y_true, y_prob)
     auc_score = roc_auc_score(y_true, y_prob)
 
-    fig, ax = plt.subplots(figsize=(8, 6))
+    _, ax = plt.subplots(figsize=(8, 6))
     ax.plot(fpr, tpr, "b-", linewidth=2, label=f"Model (AUC = {auc_score:.4f})")
     ax.plot([0, 1], [0, 1], "r--", linewidth=1, label="Random (AUC = 0.5000)")
     ax.fill_between(fpr, tpr, alpha=0.1, color="blue")
@@ -301,7 +301,7 @@ def plot_precision_recall_curve(y_true, y_prob, save_path=None):
 
     precision, recall, _ = precision_recall_curve(y_true, y_prob)
 
-    fig, ax = plt.subplots(figsize=(8, 6))
+    _, ax = plt.subplots(figsize=(8, 6))
     ax.plot(recall, precision, "g-", linewidth=2, label="Precision-Recall")
     ax.fill_between(recall, precision, alpha=0.1, color="green")
     ax.set_xlabel("Recall", fontsize=13)
@@ -397,7 +397,7 @@ def visualize_gradcam_samples(model, test_loader, device, n_samples=8, save_dir=
         print("⚠ No samples found for Grad-CAM.")
         return
 
-    fig, axes = plt.subplots(2, len(selected), figsize=(4 * len(selected), 8))
+    _, axes = plt.subplots(2, len(selected), figsize=(4 * len(selected), 8))
     if len(selected) == 1:
         axes = axes.reshape(2, 1)
 
@@ -459,7 +459,7 @@ def show_misclassified(model, test_loader, device, n=10, save_path=None, class_d
 
     cols = min(5, len(misclassified))
     rows = (len(misclassified) + cols - 1) // cols
-    fig, axes = plt.subplots(rows, cols, figsize=(4 * cols, 4 * rows), squeeze=False)
+    _, axes = plt.subplots(rows, cols, figsize=(4 * cols, 4 * rows), squeeze=False)
 
     for i, sample in enumerate(misclassified):
         r, c = divmod(i, cols)

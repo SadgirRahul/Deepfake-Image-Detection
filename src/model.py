@@ -303,7 +303,8 @@ def get_model(num_classes=MULTICLASS_HEAD, use_ela=True, pretrained=True, device
 # Quick check
 # =============================================================================
 
-if __name__ == "__main__":
+def main():
+    """Quick shape check of the model heads."""
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     # Four-category head with ELA (6-channel)
@@ -320,3 +321,7 @@ if __name__ == "__main__":
     dummy_rgb = torch.randn(2, 3, 224, 224).to(device)
     out_rgb = model_rgb.predict_proba(dummy_rgb)
     print(f"✅ RGB mode  — Input: {dummy_rgb.shape} → Output: {out_rgb.shape}")
+
+
+if __name__ == "__main__":
+    main()

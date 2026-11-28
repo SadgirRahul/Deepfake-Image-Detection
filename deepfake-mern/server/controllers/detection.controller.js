@@ -9,6 +9,16 @@ import { inferenceWorker } from '../services/inferenceWorker.js';
 const env = loadEnv();
 
 const IMAGE_ID_PATTERN = /^[0-9a-f-]{36}$/i;
+const UPLOAD_ROOT = path.resolve(env.UPLOAD_DIR);
+
+/** Path of a temporary upload, guaranteed to stay inside the upload folder. */
+function uploadPathFor(fileName) {
+  const target = path.resolve(UPLOAD_ROOT, path.basename(fileName));
+  if (path.dirname(target) !== UPLOAD_ROOT) {
+    throw Object.assign(new Error('Invalid upload path'), { statusCode: 400 });
+  }
+  return target;
+}
 
 /**
  * POST /api/detection/analyze (alias: POST /api/analyze)
@@ -48,7 +58,7 @@ export async function deleteImage(req, res, next) {
   try {
     await Promise.all(['.jpg', '.jpeg', '.png', '.webp'].map(async (ext) => {
       try {
-        await unlink(path.join(env.UPLOAD_DIR, `${id}${ext}`));
+        await unlink(uploadPathFor(`${id}${ext}`));
       } catch (err) {
         if (err.code !== 'ENOENT') {
           throw err;

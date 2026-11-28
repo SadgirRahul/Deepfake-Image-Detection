@@ -1,12 +1,14 @@
 import {
   ANALYSIS_TIMEOUT_MS,
   API_BASE_URL,
+  API_KEY,
   CATEGORIES,
   CONFIDENCE_THRESHOLD,
   UNCLEAR,
 } from '../utils/constants';
 
 const apiUrl = (path) => `${API_BASE_URL}/api${path}`;
+const authHeaders = (extra = {}) => (API_KEY ? { 'X-API-Key': API_KEY, ...extra } : extra);
 
 const GENERIC_ERROR = 'Something went wrong while checking this image. Please try again.';
 
@@ -79,6 +81,7 @@ export async function analyzeImage(file, { signal } = {}) {
 
     const response = await fetch(apiUrl('/detection/analyze'), {
       method: 'POST',
+      headers: authHeaders(),
       body: formData,
       signal: controller.signal,
     });
@@ -112,11 +115,11 @@ export function deleteImage(imageId) {
   if (!imageId) {
     return Promise.resolve();
   }
-  return fetch(apiUrl(`/images/${encodeURIComponent(imageId)}`), { method: 'DELETE' }).catch(() => {});
+  return fetch(apiUrl(`/images/${encodeURIComponent(imageId)}`), { method: 'DELETE', headers: authHeaders() }).catch(() => {});
 }
 
 export async function fetchModelMetrics() {
-  const response = await fetch(apiUrl('/model-metrics'));
+  const response = await fetch(apiUrl('/model-metrics'), { headers: authHeaders() });
   if (!response.ok) {
     throw new Error('Model metrics unavailable');
   }
@@ -127,7 +130,7 @@ export async function fetchModelMetrics() {
 export async function recordConsent(consent) {
   await fetch(apiUrl('/consent'), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ consent }),
   });
 }
