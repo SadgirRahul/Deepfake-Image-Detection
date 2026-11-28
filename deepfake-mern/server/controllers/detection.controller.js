@@ -1,89 +1,62 @@
-import { spawn } from 'child_process';
 import { unlink } from 'fs/promises';
+import path from 'path';
 
 import { loadEnv } from '../config/env.js';
+import { removeUpload } from '../middleware/uploadImage.js';
+import { logValidationFailure } from '../services/imageValidation.js';
+import { inferenceWorker } from '../services/inferenceWorker.js';
 
 const env = loadEnv();
 
-async function safeDelete(filePath) {
-  if (!filePath) {
-    return;
-  }
+const IMAGE_ID_PATTERN = /^[0-9a-f-]{36}$/i;
 
-  try {
-    await unlink(filePath);
-  } catch {
-    // no-op
-  }
-}
-
-function runPredictScript(imagePath) {
-  return new Promise((resolve, reject) => {
-    const processArgs = [env.PYTHON_SCRIPT, imagePath];
-    const pythonProcess = spawn(env.PYTHON_EXECUTABLE, processArgs, {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        ...process.env,
-        // Reduce BLAS thread usage to avoid memory allocation failures on constrained hosts.
-        OPENBLAS_NUM_THREADS: '1',
-        OMP_NUM_THREADS: '1',
-        MKL_NUM_THREADS: '1',
-        NUMEXPR_NUM_THREADS: '1',
-        VECLIB_MAXIMUM_THREADS: '1',
-      },
-    });
-
-    let stdoutData = '';
-    let stderrData = '';
-
-    pythonProcess.stdout.on('data', (chunk) => {
-      stdoutData += chunk.toString();
-    });
-
-    pythonProcess.stderr.on('data', (chunk) => {
-      stderrData += chunk.toString();
-    });
-
-    pythonProcess.on('error', (err) => {
-      reject(err);
-    });
-
-    pythonProcess.on('close', (code) => {
-      if (code !== 0) {
-        const scriptError = new Error(`Prediction script failed with code ${code}: ${stderrData || 'Unknown error'}`);
-        scriptError.statusCode = 500;
-        reject(scriptError);
-        return;
-      }
-
-      try {
-        const parsed = JSON.parse(stdoutData.trim());
-        resolve(parsed);
-      } catch {
-        const parseError = new Error('Prediction script returned invalid JSON');
-        parseError.statusCode = 500;
-        reject(parseError);
-      }
-    });
-  });
-}
-
+/**
+ * POST /api/detection/analyze (alias: POST /api/analyze)
+ * FR-3 … FR-6, NFR-1, NFR-6. The uploaded file is deleted as soon as the
+ * analysis finishes, whatever the outcome (NFR-3, NFR-7).
+ */
 export async function analyzeImage(req, res, next) {
-  const uploadedFilePath = req.file?.path;
-
-  if (!uploadedFilePath) {
-    const missingFileError = new Error('Image file is required under field name "image"');
-    missingFileError.statusCode = 400;
-    next(missingFileError);
-    return;
-  }
-
   try {
-    const response = await runPredictScript(uploadedFilePath);
-    res.status(200).json(response);
+    const result = await inferenceWorker.analyze(req.file.path);
+    res.status(200).json({
+      imageId: path.parse(req.file.filename).name,
+      ...result,
+    });
   } catch (err) {
+    if (err.statusCode === 400) {
+      // Rejected by the deeper Python check (e.g. a corrupted image).
+      await logValidationFailure(req, err.code);
+    }
     next(err);
   } finally {
-    await safeDelete(uploadedFilePath);
+    await removeUpload(req.file);
+  }
+}
+
+/**
+ * DELETE /api/images/:id (FR-8)
+ * Removes any temporary data left for an image. Uploads are already deleted
+ * after analysis, so this normally finds nothing; it always answers 204.
+ */
+export async function deleteImage(req, res, next) {
+  const { id } = req.params;
+  if (!IMAGE_ID_PATTERN.test(id)) {
+    res.status(400).json({ code: 'INVALID_ID', message: 'Invalid image id.' });
+    return;
+  }
+
+  try {
+    await Promise.all(['.jpg', '.jpeg', '.png', '.webp'].map(async (ext) => {
+      try {
+        await unlink(path.join(env.UPLOAD_DIR, `${id}${ext}`));
+      } catch (err) {
+        if (err.code !== 'ENOENT') {
+          throw err;
+        }
+      }
+    }));
+    res.status(204).end();
+  } catch (err) {
+    next(err);
   }
 }
