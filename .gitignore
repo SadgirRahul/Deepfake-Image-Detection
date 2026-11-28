@@ -33,3 +33,10 @@ models/*.onnx
 
 # Logs
 *.log
+
+# Server runtime data (audit logs, temporary uploads)
+deepfake-mern/server/logs/
+deepfake-mern/server/uploads/
+
+# TLS material
+deploy/certs/

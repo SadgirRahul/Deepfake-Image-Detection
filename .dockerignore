@@ -1,0 +1,15 @@
+Dataset/
+results/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+node_modules/
+**/node_modules/
+deepfake-mern/server/uploads/*
+.git/
+.gitignore
+deepfake-mern/server/logs/
+deploy/certs/

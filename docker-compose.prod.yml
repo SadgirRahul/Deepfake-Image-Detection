@@ -1,0 +1,40 @@
+# Production-style stack: nginx (TLS 1.3) in front, backend not published.
+#   docker compose -f docker-compose.prod.yml up --build
+# Put a real certificate in ./deploy/certs/tls.crt and tls.key; otherwise a
+# self-signed one is generated for local testing.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: deepfake-mern/server/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      CLIENT_URL: https://localhost
+      PYTHON_EXECUTABLE: python3
+      MODEL_PATH: /app/models/best_model.pth
+      UPLOAD_DIR: /tmp/deepfake-uploads
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    volumes:
+      - ./models:/app/models:ro
+      - backend-logs:/app/deepfake-mern/server/logs
+    # Uploads live in a tmpfs, so images never reach persistent storage (NFR-3, NFR-7).
+    tmpfs:
+      - /tmp/deepfake-uploads
+    expose:
+      - "5000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deepfake-mern/client/Dockerfile.prod
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/certs:/etc/nginx/certs
+    depends_on:
+      - backend
+
+volumes:
+  backend-logs:
