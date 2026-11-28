@@ -1,200 +1,171 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import Navbar from './components/Navbar';
-import AnalyzeSection from './components/AnalyzeSection';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { analyzeImage, deleteImage, fetchModelMetrics } from './api/deepfakeApi';
 import AnalysisReport from './components/AnalysisReport';
+import AnalyzeSection from './components/AnalyzeSection';
+import HistoryPanel from './components/HistoryPanel';
+import Navbar from './components/Navbar';
+import { createThumbnail, loadHistory, saveHistory } from './utils/historyStore';
+import { validateImageFile } from './utils/imageValidation';
 
-const emptyResult = {
-  label: '',
-  confidence: 0,
-  real_pct: 0,
-  fake_pct: 0,
-  inference_time_ms: 0,
-  visualizations: {
-    ela: null,
-    fft: null,
-    edges: null,
-    gradcam: null,
-  },
-};
-
-
-function normalizePercent(value) {
-  const numeric = Number(value);
-
-  if (!Number.isFinite(numeric)) {
-    return 0;
-  }
-
-  if (numeric <= 1) {
-    return Math.round(numeric * 100);
-  }
-
-  return Math.round(numeric);
+function newId() {
+  return window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 function App() {
   const [activeTab, setActiveTab] = useState('analyze');
-  const [analysisComplete, setAnalysisComplete] = useState(false);
-  const [uploadedImage, setUploadedImage] = useState(null);
-  const [result, setResult] = useState(emptyResult);
-  const [loading, setLoading] = useState(false);
+  const [file, setFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [result, setResult] = useState(null);
+  const [checkedAt, setCheckedAt] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [validating, setValidating] = useState(false);
+  const [history, setHistory] = useState(loadHistory);
   const [modelMetrics, setModelMetrics] = useState(null);
-  const [metricsLoading, setMetricsLoading] = useState(true);
 
-  const analyzeUrl = useMemo(() => {
-    const apiBaseUrl = (import.meta.env?.VITE_API_BASE_URL || '').toString().replace(/\/$/, '');
-    return apiBaseUrl ? `${apiBaseUrl}/api/analyze` : '/api/analyze';
-  }, []);
-
+  const abortRef = useRef(null);
+  const selectionRef = useRef(0);
 
   useEffect(() => {
-    if (!analysisComplete && activeTab === 'report') {
-      setActiveTab('analyze');
-    }
-  }, [activeTab, analysisComplete]);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    fetch('http://localhost:5000/api/model-metrics')
-      .then((res) => res.json())
-      .then((data) => {
-        if (!isMounted) {
-          return;
-        }
-        setModelMetrics(data);
-        setMetricsLoading(false);
-      })
-      .catch(() => {
-        if (!isMounted) {
-          return;
-        }
-        setMetricsLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
+    fetchModelMetrics().then(setModelMetrics).catch(() => setModelMetrics(null));
   }, []);
 
-  const handleImageSelected = useCallback((base64Image) => {
-    setUploadedImage(base64Image || null);
-    setResult(emptyResult);
-    setError('');
-    setAnalysisComplete(false);
+  // Release the object URL of the previous preview.
+  useEffect(() => () => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+  }, [previewUrl]);
+
+  const updateHistory = useCallback((updater) => {
+    setHistory((current) => saveHistory(updater(current)));
   }, []);
 
-  const handleAnalyze = useCallback(async (file) => {
-    if (!file) {
-      setError('Please select an image first.');
-      return;
-    }
-
-    setLoading(true);
-    setError('');
-
-    try {
-      const formData = new FormData();
-      formData.append('image', file);
-
-      const response = await fetch(analyzeUrl, {
-        method: 'POST',
-        body: formData,
-      });
-
-      const payload = await response.json();
-
-      if (!response.ok) {
-        throw new Error(payload?.message || 'Image analysis failed.');
-      }
-
-      const label = String(payload?.label || 'UNKNOWN').toUpperCase();
-      const confidence = normalizePercent(payload?.confidence);
-      const inferenceTime = Number(payload?.inference_time_ms ?? 0);
-
-      const rawRealPct = payload?.real_pct != null
-        ? normalizePercent(payload.real_pct)
-        : label === 'REAL'
-          ? confidence
-          : Math.max(0, 100 - confidence);
-
-      const rawFakePct = payload?.fake_pct != null
-        ? normalizePercent(payload.fake_pct)
-        : label === 'FAKE'
-          ? confidence
-          : Math.max(0, 100 - confidence);
-
-      const totalPct = rawRealPct + rawFakePct;
-      const normalizedReal = totalPct > 0 ? (rawRealPct / totalPct) * 100 : 0;
-      const normalizedFake = totalPct > 0 ? 100 - normalizedReal : 0;
-
-      const realPct = Math.round(normalizedReal * 10) / 10;
-      const fakePct = Math.round(normalizedFake * 10) / 10;
-
-      setResult({
-        label,
-        confidence,
-        real_pct: realPct,
-        fake_pct: fakePct,
-        inference_time_ms: Number.isFinite(inferenceTime) ? inferenceTime : 0,
-        visualizations: {
-          ela: payload?.visualizations?.ela ?? null,
-          fft: payload?.visualizations?.fft ?? null,
-          edges: payload?.visualizations?.edges ?? null,
-          gradcam: payload?.visualizations?.gradcam ?? null,
-        },
-      });
-
-      setAnalysisComplete(true);
-    } catch (err) {
-      setResult(emptyResult);
-      setError(err?.message || 'Something went wrong while analyzing this image.');
-    } finally {
-      setLoading(false);
-    }
-  }, [analyzeUrl]);
-
-  const handleReset = useCallback(() => {
-    setActiveTab('analyze');
-    setAnalysisComplete(false);
-    setUploadedImage(null);
-    setResult(emptyResult);
+  const resetAnalysis = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setResult(null);
     setError('');
     setLoading(false);
   }, []);
 
+  /** FR-1 / FR-2 / FR-9: show the image immediately, then validate it. */
+  const handleFileSelected = useCallback(async (selected) => {
+    const token = selectionRef.current + 1;
+    selectionRef.current = token;
+    resetAnalysis();
+    setActiveTab('analyze');
+
+    setFile(selected);
+    setPreviewUrl(URL.createObjectURL(selected));
+    setValidating(true);
+
+    const message = await validateImageFile(selected);
+    if (selectionRef.current !== token) {
+      return;
+    }
+    setValidating(false);
+    if (message) {
+      setFile(null);
+      setPreviewUrl('');
+      setError(message);
+    }
+  }, [resetAnalysis]);
+
+  /** FR-3 … FR-6 */
+  const handleAnalyze = useCallback(async () => {
+    if (!file) {
+      setError('Please choose an image first.');
+      return;
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setLoading(true);
+    setError('');
+    setResult(null);
+
+    try {
+      const analysis = await analyzeImage(file, { signal: controller.signal });
+      if (controller.signal.aborted) {
+        return;
+      }
+      const timestamp = new Date().toISOString();
+      setResult(analysis);
+      setCheckedAt(new Date(timestamp).toLocaleString());
+
+      const thumbnail = await createThumbnail(previewUrl);
+      updateHistory((current) => [{
+        id: newId(),
+        timestamp,
+        category: analysis.category,
+        confidence: analysis.confidence,
+        fileName: file.name,
+        thumbnail,
+      }, ...current]);
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        setError(err.message);
+      }
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setLoading(false);
+      }
+    }
+  }, [file, previewUrl, updateHistory]);
+
+  /** FR-8: one click back to the initial state. */
+  const handleClear = useCallback(() => {
+    selectionRef.current += 1;
+    deleteImage(result?.imageId);
+    resetAnalysis();
+    setValidating(false);
+    setFile(null);
+    setPreviewUrl('');
+    setCheckedAt('');
+    setActiveTab('analyze');
+  }, [resetAnalysis, result]);
+
+  const deleteHistoryEntry = useCallback((id) => {
+    updateHistory((current) => current.filter((entry) => entry.id !== id));
+  }, [updateHistory]);
+
+  const clearHistory = useCallback(() => {
+    updateHistory(() => []);
+  }, [updateHistory]);
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[60] focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-slate-900">
+        Skip to content
+      </a>
       <Navbar
         activeTab={activeTab}
-        analysisComplete={analysisComplete}
+        reportAvailable={Boolean(result)}
+        historyCount={history.length}
         setActiveTab={setActiveTab}
       />
-      <main className="pb-10">
-        {activeTab === 'analyze' ? (
+      <main id="main" className="pb-10">
+        {activeTab === 'analyze' && (
           <AnalyzeSection
-            uploadedImage={uploadedImage}
+            previewUrl={previewUrl}
+            hasImage={Boolean(file)}
             loading={loading}
+            validating={validating}
             result={result}
             error={error}
-            onImageSelected={handleImageSelected}
+            onFileSelected={handleFileSelected}
             onAnalyze={handleAnalyze}
-            onReset={handleReset}
-            modelMetrics={modelMetrics}
-            metricsLoading={metricsLoading}
-            setActiveTab={setActiveTab}
+            onClear={handleClear}
+            onOpenReport={() => setActiveTab('report')}
           />
-        ) : (
-          <AnalysisReport
-            result={result}
-            uploadedImage={uploadedImage}
-            loading={loading}
-            modelMetrics={modelMetrics}
-            metricsLoading={metricsLoading}
-            confidence={result?.confidence}
-            label={result?.label}
-          />
+        )}
+        {activeTab === 'report' && (
+          <AnalysisReport result={result} checkedAt={checkedAt} modelMetrics={modelMetrics} />
+        )}
+        {activeTab === 'history' && (
+          <HistoryPanel entries={history} onDelete={deleteHistoryEntry} onClearAll={clearHistory} />
         )}
       </main>
     </div>
