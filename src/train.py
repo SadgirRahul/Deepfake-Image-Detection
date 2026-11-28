@@ -11,6 +11,10 @@ Implements a two-phase training strategy:
         Slow refinement of the entire network with a lower backbone LR
         and early stopping.
 
+The loss follows the dataset layout (see ``src/dataset.py``): a binary
+real/fake dataset trains a 1-output head with BCEWithLogitsLoss, a
+four-category dataset trains the 4-output FR-4 head with CrossEntropyLoss.
+
 Usage::
 
     python -m src.train                    # train with defaults
@@ -29,7 +33,19 @@ from torch.optim.lr_scheduler import ReduceLROnPlateau
 from tqdm import tqdm
 
 from src.dataset import get_dataloaders
-from src.model import get_model
+from src.model import BINARY_HEAD, get_model
+from src.paths import DEFAULT_DATA_DIR, DEFAULT_MODELS_DIR, results_path
+
+
+def _targets_and_preds(outputs, labels):
+    """Shape labels for the loss and compute predictions for accuracy."""
+    if outputs.shape[1] == BINARY_HEAD:
+        targets = labels.float().unsqueeze(1)
+        preds = (torch.sigmoid(outputs) > 0.5).float()
+    else:
+        targets = labels.long()
+        preds = outputs.argmax(dim=1)
+    return targets, preds
 
 
 # =============================================================================
@@ -43,7 +59,7 @@ def train_one_epoch(model, dataloader, criterion, optimizer, device):
     Args:
         model: The neural network.
         dataloader: Training DataLoader.
-        criterion: Loss function (BCEWithLogitsLoss).
+        criterion: Loss function (BCEWithLogitsLoss or CrossEntropyLoss).
         optimizer: Optimizer instance.
         device: ``"cpu"`` or ``"cuda"``.
 
@@ -58,17 +74,17 @@ def train_one_epoch(model, dataloader, criterion, optimizer, device):
     pbar = tqdm(dataloader, desc="  Train", leave=False)
     for images, labels in pbar:
         images = images.to(device)
-        labels = labels.float().unsqueeze(1).to(device)  # (B, 1)
+        labels = labels.to(device)
 
         optimizer.zero_grad()
         outputs = model(images)
-        loss = criterion(outputs, labels)
+        targets, preds = _targets_and_preds(outputs, labels)
+        loss = criterion(outputs, targets)
         loss.backward()
         optimizer.step()
 
         running_loss += loss.item() * images.size(0)
-        preds = (torch.sigmoid(outputs) > 0.5).float()
-        correct += (preds == labels).sum().item()
+        correct += (preds == targets).sum().item()
         total += labels.size(0)
 
         pbar.set_postfix(loss=f"{loss.item():.4f}", acc=f"{correct / total:.4f}")
@@ -100,14 +116,14 @@ def validate(model, dataloader, criterion, device):
         pbar = tqdm(dataloader, desc="  Valid", leave=False)
         for images, labels in pbar:
             images = images.to(device)
-            labels = labels.float().unsqueeze(1).to(device)
+            labels = labels.to(device)
 
             outputs = model(images)
-            loss = criterion(outputs, labels)
+            targets, preds = _targets_and_preds(outputs, labels)
+            loss = criterion(outputs, targets)
 
             running_loss += loss.item() * images.size(0)
-            preds = (torch.sigmoid(outputs) > 0.5).float()
-            correct += (preds == labels).sum().item()
+            correct += (preds == targets).sum().item()
             total += labels.size(0)
 
     avg_loss = running_loss / total
@@ -135,8 +151,8 @@ def train_model(config):
             containing per-epoch train/val loss and accuracy.
     """
     # Unpack config
-    data_dir = config.get("data_dir", "F:/Dataset")
-    save_dir = config.get("save_dir", "f:/CV_CP/models")
+    data_dir = config.get("data_dir") or DEFAULT_DATA_DIR
+    save_dir = config.get("save_dir") or DEFAULT_MODELS_DIR
     batch_size = config.get("batch_size", 32)
     image_size = config.get("image_size", 224)
     total_epochs = config.get("total_epochs", 25)
@@ -165,19 +181,31 @@ def train_model(config):
     # ------------------------------------------------------------------
     # Data
     # ------------------------------------------------------------------
-    loaders = get_dataloaders(
-        root_dir=data_dir,
-        batch_size=batch_size,
-        image_size=image_size,
-        use_ela=use_ela,
-        num_workers=num_workers,
-    )
+    try:
+        loaders = get_dataloaders(
+            root_dir=data_dir,
+            batch_size=batch_size,
+            image_size=image_size,
+            use_ela=use_ela,
+            num_workers=num_workers,
+        )
+    except (FileNotFoundError, OSError) as exc:
+        raise SystemExit(f"❌ Could not load the dataset: {exc}") from exc
+    if len(loaders["train"].dataset) == 0 or len(loaders["valid"].dataset) == 0:
+        raise SystemExit(f"❌ The train and valid splits in {data_dir} must contain images.")
 
     # ------------------------------------------------------------------
-    # Model & loss
+    # Model & loss (head size follows the dataset layout)
     # ------------------------------------------------------------------
-    model = get_model(use_ela=use_ela, pretrained=True, device=device)
-    criterion = nn.BCEWithLogitsLoss()
+    num_outputs = loaders["num_outputs"]
+    try:
+        model = get_model(num_classes=num_outputs, use_ela=use_ela, pretrained=True, device=device)
+    except (RuntimeError, OSError) as exc:
+        raise SystemExit(
+            f"❌ Could not create the model (downloading pretrained weights needs internet "
+            f"access the first time): {exc}"
+        ) from exc
+    criterion = nn.BCEWithLogitsLoss() if num_outputs == BINARY_HEAD else nn.CrossEntropyLoss()
 
     # ------------------------------------------------------------------
     # Training history
@@ -323,7 +351,7 @@ def train_model(config):
 
     # Save history as JSON
     history_path = os.path.join(save_dir, "history.json")
-    with open(history_path, "w") as f:
+    with open(history_path, "w", encoding="utf-8") as f:
         json.dump(history, f, indent=2)
     print(f"📊 Training history saved to: {history_path}")
 
@@ -334,7 +362,7 @@ def train_model(config):
 # Training curves visualization
 # =============================================================================
 
-def plot_training_curves(history=None, history_path=None, save_path="f:/CV_CP/results/training_curves.png"):
+def plot_training_curves(history=None, history_path=None, save_path=None):
     """
     Plot training and validation loss/accuracy curves.
 
@@ -343,14 +371,16 @@ def plot_training_curves(history=None, history_path=None, save_path="f:/CV_CP/re
             ``train_loss``, ``val_loss``, ``train_acc``, ``val_acc``.
         history_path (str): Path to a saved history JSON file
             (used if *history* is None).
-        save_path (str): Where to save the plot.
+        save_path (str): Where to save the plot.  Defaults to
+            ``<results>/training_curves.png``.
     """
+    save_path = save_path or results_path("training_curves.png")
     import matplotlib
     matplotlib.use("Agg")  # non-interactive backend
     import matplotlib.pyplot as plt
 
     if history is None and history_path is not None:
-        with open(history_path) as f:
+        with open(history_path, encoding="utf-8") as f:
             history = json.load(f)
     elif history is None:
         print("❌ No history provided.")
@@ -367,7 +397,7 @@ def plot_training_curves(history=None, history_path=None, save_path="f:/CV_CP/re
     ax1.plot(epochs, history["val_loss"], "r-o", markersize=3, label="Val Loss")
     ax1.set_title("Loss over Epochs", fontsize=14, fontweight="bold")
     ax1.set_xlabel("Epoch")
-    ax1.set_ylabel("BCE Loss")
+    ax1.set_ylabel("Loss")
     ax1.legend()
     ax1.grid(True, alpha=0.3)
 
@@ -399,8 +429,8 @@ def plot_training_curves(history=None, history_path=None, save_path="f:/CV_CP/re
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train Deepfake Detector")
-    parser.add_argument("--data_dir", default="F:/Dataset", help="Dataset root")
-    parser.add_argument("--save_dir", default="f:/CV_CP/models", help="Model save dir")
+    parser.add_argument("--data_dir", default=DEFAULT_DATA_DIR, help="Dataset root (env: DATASET_DIR)")
+    parser.add_argument("--save_dir", default=DEFAULT_MODELS_DIR, help="Model save dir (env: MODELS_DIR)")
     parser.add_argument("--batch_size", type=int, default=32)
     parser.add_argument("--image_size", type=int, default=224)
     parser.add_argument("--epochs", type=int, default=25, help="Total epochs")
