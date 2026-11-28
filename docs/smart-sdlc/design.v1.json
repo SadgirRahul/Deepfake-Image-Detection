@@ -1,0 +1,2321 @@
+{
+  "architectureStyle": "Client-Server",
+  "design": {
+    "architecture": {
+      "style": "Client-Server",
+      "summary": "A web-based client-server system where a React frontend handles image upload, camera capture, and result display, while a modular backend (API gateway + inference service) performs validation, deepfake analysis, and audit logging. History is stored locally in the browser to maximize privacy.",
+      "rationale": [
+        {
+          "point": "Client-Server separation enables independent scaling of UI and inference, meets cross-browser responsiveness (NFR-4) and enforces HTTPS for security (NFR-3, NFR-7).",
+          "covers": [
+            "NFR-3",
+            "NFR-4",
+            "NFR-7"
+          ]
+        },
+        {
+          "point": "Distinct inference service allows GPU-accelerated model serving without blocking the API gateway, satisfying the 10-second analysis SLA (NFR-1) and reliability targets (NFR-6).",
+          "covers": [
+            "NFR-1",
+            "NFR-6"
+          ]
+        },
+        {
+          "point": "Local-only history on the client eliminates server-side storage of user images, directly addressing privacy (NFR-7) and reducing backend complexity.",
+          "covers": [
+            "NFR-7",
+            "FR-7"
+          ]
+        },
+        {
+          "point": "PostgreSQL for structured audit logs supports monitoring requirement (NFR-5) with reliable ACID transactions.",
+          "covers": [
+            "NFR-5"
+          ]
+        },
+        {
+          "point": "WCAG 2.1 AA compliance (NFR-2) is achieved through semantic React components, Tailwind's accessible color palette, and automated accessibility testing.",
+          "covers": [
+            "NFR-2"
+          ]
+        }
+      ],
+      "alternatives": [
+        {
+          "style": "Microservices",
+          "reasonRejected": "The system scope is small; separate services for upload, inference, and history would add operational overhead without clear scaling need."
+        },
+        {
+          "style": "Serverless",
+          "reasonRejected": "Cold-start latency would jeopardize the 10-second analysis SLA (NFR-1) and GPU inference is not cost-effective on typical serverless platforms."
+        }
+      ],
+      "components": [
+        {
+          "id": "web",
+          "name": "Frontend Web App",
+          "type": "client",
+          "description": "React/TypeScript SPA for image upload, camera capture, detection trigger, result display with heatmap, and local history management.",
+          "technology": "React, TypeScript, Vite, Tailwind CSS",
+          "covers": [
+            "FR-1",
+            "FR-2",
+            "FR-3",
+            "FR-4",
+            "FR-5",
+            "FR-6",
+            "FR-7",
+            "FR-8",
+            "FR-9",
+            "NFR-2",
+            "NFR-4"
+          ]
+        },
+        {
+          "id": "api",
+          "name": "API Gateway",
+          "type": "gateway",
+          "description": "Handles file validation, request routing, authentication (none), and audit logging of validation failures.",
+          "technology": "Python, FastAPI, Uvicorn",
+          "covers": [
+            "FR-1",
+            "FR-9",
+            "NFR-3",
+            "NFR-5",
+            "NFR-7"
+          ]
+        },
+        {
+          "id": "inference",
+          "name": "Inference Service",
+          "type": "service",
+          "description": "Runs the deepfake detection model, returns classification, confidence, and heatmap data.",
+          "technology": "Python, TensorFlow/PyTorch, FastAPI",
+          "covers": [
+            "FR-3",
+            "FR-4",
+            "FR-5",
+            "FR-6",
+            "NFR-1",
+            "NFR-6"
+          ]
+        },
+        {
+          "id": "db",
+          "name": "Audit Database",
+          "type": "database",
+          "description": "Stores validation failure logs for monitoring without retaining image content.",
+          "technology": "PostgreSQL",
+          "covers": [
+            "NFR-5"
+          ]
+        }
+      ],
+      "connections": [
+        {
+          "from": "web",
+          "to": "api",
+          "label": "HTTPS/REST"
+        },
+        {
+          "from": "api",
+          "to": "inference",
+          "label": "Internal HTTP"
+        },
+        {
+          "from": "api",
+          "to": "db",
+          "label": "SQL/TCP"
+        }
+      ]
+    },
+    "techStack": {
+      "layers": [
+        {
+          "layer": "Frontend",
+          "choices": [
+            {
+              "name": "React",
+              "purpose": "Component-based UI framework",
+              "reason": "Enables responsive, accessible interfaces with reusable components.",
+              "covers": [
+                "NFR-2",
+                "NFR-4"
+              ]
+            },
+            {
+              "name": "TypeScript",
+              "purpose": "Static typing for JavaScript",
+              "reason": "Reduces runtime errors and improves maintainability.",
+              "covers": []
+            },
+            {
+              "name": "Vite",
+              "purpose": "Fast build tool and dev server",
+              "reason": "Provides near-instant hot module replacement for productive development.",
+              "covers": []
+            },
+            {
+              "name": "Tailwind CSS",
+              "purpose": "Utility-first CSS framework",
+              "reason": "Built-in accessible color palette and responsive utilities simplify WCAG 2.1 AA compliance.",
+              "covers": [
+                "NFR-2"
+              ]
+            }
+          ]
+        },
+        {
+          "layer": "Backend",
+          "choices": [
+            {
+              "name": "Python",
+              "purpose": "Primary programming language",
+              "reason": "Rich ML ecosystem and async web frameworks.",
+              "covers": [
+                "NFR-1",
+                "NFR-6"
+              ]
+            },
+            {
+              "name": "FastAPI",
+              "purpose": "High-performance async web framework",
+              "reason": "Automatic OpenAPI docs, request validation, and low latency.",
+              "covers": [
+                "NFR-1",
+                "NFR-5"
+              ]
+            },
+            {
+              "name": "Uvicorn",
+              "purpose": "ASGI server",
+              "reason": "Runs FastAPI apps with high concurrency.",
+              "covers": [
+                "NFR-1"
+              ]
+            },
+            {
+              "name": "TensorFlow/PyTorch",
+              "purpose": "Deep learning frameworks",
+              "reason": "Model training and inference for deepfake detection.",
+              "covers": [
+                "NFR-1",
+                "NFR-6"
+              ]
+            }
+          ]
+        },
+        {
+          "layer": "Database",
+          "choices": [
+            {
+              "name": "PostgreSQL",
+              "purpose": "Relational database",
+              "reason": "ACID compliance for audit logs; JSONB for flexible log structure.",
+              "covers": [
+                "NFR-5"
+              ]
+            }
+          ]
+        },
+        {
+          "layer": "Infrastructure/DevOps",
+          "choices": [
+            {
+              "name": "Docker",
+              "purpose": "Containerization",
+              "reason": "Consistent environments from dev to production; easy GPU access for inference.",
+              "covers": [
+                "NFR-1",
+                "NFR-4"
+              ]
+            },
+            {
+              "name": "GitHub Actions",
+              "purpose": "CI/CD pipeline",
+              "reason": "Automated testing, linting, and container builds on every push.",
+              "covers": []
+            },
+            {
+              "name": "AWS ECS/Fargate or similar",
+              "purpose": "Managed container orchestration",
+              "reason": "Scales API and inference services independently; supports GPU tasks.",
+              "covers": [
+                "NFR-1",
+                "NFR-4"
+              ]
+            },
+            {
+              "name": "Nginx",
+              "purpose": "Reverse proxy and TLS termination",
+              "reason": "Enforces TLS 1.3, rate limiting, and static asset caching.",
+              "covers": [
+                "NFR-3",
+                "NFR-7"
+              ]
+            }
+          ]
+        },
+        {
+          "layer": "Testing",
+          "choices": [
+            {
+              "name": "Jest",
+              "purpose": "Unit testing framework",
+              "reason": "Fast, snapshot testing for React components.",
+              "covers": [
+                "NFR-2"
+              ]
+            },
+            {
+              "name": "React Testing Library",
+              "purpose": "Component testing",
+              "reason": "Encourages accessible markup and user-centric tests.",
+              "covers": [
+                "NFR-2"
+              ]
+            },
+            {
+              "name": "PyTest",
+              "purpose": "Backend unit/integration tests",
+              "reason": "Mature ecosystem for FastAPI and ML model validation.",
+              "covers": [
+                "NFR-5",
+                "NFR-6"
+              ]
+            },
+            {
+              "name": "Cypress",
+              "purpose": "End-to-end browser tests",
+              "reason": "Validates full user flows across Chrome, Firefox, Safari, Edge.",
+              "covers": [
+                "NFR-4"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "database": {
+      "type": "sql",
+      "engine": "PostgreSQL",
+      "reason": "Structured audit logs with timestamps, error codes, and request metadata require relational integrity and efficient querying for monitoring dashboards.",
+      "covers": [
+        "NFR-5"
+      ]
+    },
+    "dataModel": {
+      "entities": [
+        {
+          "name": "User",
+          "description": "Registered user account for authentication and consent tracking.",
+          "covers": [
+            "NFR-7"
+          ],
+          "fields": [
+            {
+              "name": "id",
+              "type": "uuid",
+              "pk": true,
+              "fk": null,
+              "required": true,
+              "unique": true,
+              "note": ""
+            },
+            {
+              "name": "email",
+              "type": "string",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": true,
+              "note": ""
+            },
+            {
+              "name": "passwordHash",
+              "type": "string",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "consentForModelTraining",
+              "type": "boolean",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": "Default false per NFR-7"
+            },
+            {
+              "name": "createdAt",
+              "type": "datetime",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "updatedAt",
+              "type": "datetime",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            }
+          ]
+        },
+        {
+          "name": "ValidationLog",
+          "description": "Logs validation failures for uploaded files without storing file content.",
+          "covers": [
+            "NFR-5",
+            "FR-9"
+          ],
+          "fields": [
+            {
+              "name": "id",
+              "type": "uuid",
+              "pk": true,
+              "fk": null,
+              "required": true,
+              "unique": true,
+              "note": ""
+            },
+            {
+              "name": "fileName",
+              "type": "string",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "fileSize",
+              "type": "int",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": "Size in bytes"
+            },
+            {
+              "name": "fileType",
+              "type": "string",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": "MIME type"
+            },
+            {
+              "name": "errorMessage",
+              "type": "text",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "timestamp",
+              "type": "datetime",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "clientIp",
+              "type": "string",
+              "pk": false,
+              "fk": null,
+              "required": false,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "userId",
+              "type": "uuid",
+              "pk": false,
+              "fk": "User.id",
+              "required": false,
+              "unique": false,
+              "note": "Nullable if user not logged in"
+            }
+          ]
+        },
+        {
+          "name": "ModelVersion",
+          "description": "Tracks deployed model versions for benchmarking and audit.",
+          "covers": [
+            "NFR-6"
+          ],
+          "fields": [
+            {
+              "name": "id",
+              "type": "uuid",
+              "pk": true,
+              "fk": null,
+              "required": true,
+              "unique": true,
+              "note": ""
+            },
+            {
+              "name": "version",
+              "type": "string",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": true,
+              "note": "e.g., v1.2.3"
+            },
+            {
+              "name": "description",
+              "type": "text",
+              "pk": false,
+              "fk": null,
+              "required": false,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "deployedAt",
+              "type": "datetime",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "isActive",
+              "type": "boolean",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "createdAt",
+              "type": "datetime",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            }
+          ]
+        },
+        {
+          "name": "BenchmarkRun",
+          "description": "Records benchmark results to monitor false positive rate.",
+          "covers": [
+            "NFR-6"
+          ],
+          "fields": [
+            {
+              "name": "id",
+              "type": "uuid",
+              "pk": true,
+              "fk": null,
+              "required": true,
+              "unique": true,
+              "note": ""
+            },
+            {
+              "name": "modelVersionId",
+              "type": "uuid",
+              "pk": false,
+              "fk": "ModelVersion.id",
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "datasetName",
+              "type": "string",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": "e.g., benchmark_10k"
+            },
+            {
+              "name": "totalImages",
+              "type": "int",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "falsePositiveCount",
+              "type": "int",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "falsePositiveRate",
+              "type": "decimal",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": "Computed as falsePositiveCount/totalImages"
+            },
+            {
+              "name": "runTimestamp",
+              "type": "datetime",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "passedThreshold",
+              "type": "boolean",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": "True if falsePositiveRate < 0.05"
+            }
+          ]
+        },
+        {
+          "name": "ConsentLog",
+          "description": "Audit trail of user consent changes for model training.",
+          "covers": [
+            "NFR-7"
+          ],
+          "fields": [
+            {
+              "name": "id",
+              "type": "uuid",
+              "pk": true,
+              "fk": null,
+              "required": true,
+              "unique": true,
+              "note": ""
+            },
+            {
+              "name": "userId",
+              "type": "uuid",
+              "pk": false,
+              "fk": "User.id",
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "consentGiven",
+              "type": "boolean",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "timestamp",
+              "type": "datetime",
+              "pk": false,
+              "fk": null,
+              "required": true,
+              "unique": false,
+              "note": ""
+            },
+            {
+              "name": "ipAddress",
+              "type": "string",
+              "pk": false,
+              "fk": null,
+              "required": false,
+              "unique": false,
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "User",
+          "to": "ValidationLog",
+          "cardinality": "one-to-many",
+          "label": "logs"
+        },
+        {
+          "from": "User",
+          "to": "ConsentLog",
+          "cardinality": "one-to-many",
+          "label": "records"
+        },
+        {
+          "from": "ModelVersion",
+          "to": "BenchmarkRun",
+          "cardinality": "one-to-many",
+          "label": "generates"
+        }
+      ]
+    },
+    "sequences": [
+      {
+        "title": "FR-1 Image Upload",
+        "covers": [
+          "FR-1"
+        ],
+        "participants": [
+          {
+            "name": "User",
+            "kind": "actor"
+          },
+          {
+            "name": "Web App",
+            "kind": "participant"
+          },
+          {
+            "name": "API Gateway",
+            "kind": "participant"
+          },
+          {
+            "name": "ValidationLog",
+            "kind": "database"
+          }
+        ],
+        "steps": [
+          {
+            "from": "User",
+            "to": "Web App",
+            "message": "selects image file (JPEG/PNG/WebP ≤10MB)",
+            "kind": "sync"
+          },
+          {
+            "from": "Web App",
+            "to": "User",
+            "message": "displays image preview",
+            "kind": "return"
+          },
+          {
+            "from": "Web App",
+            "to": "API Gateway",
+            "message": "POST /validate-upload (file metadata)",
+            "kind": "async"
+          },
+          {
+            "from": "API Gateway",
+            "to": "ValidationLog",
+            "message": "INSERT validation record (file type, size, timestamp)",
+            "kind": "async"
+          },
+          {
+            "from": "ValidationLog",
+            "to": "API Gateway",
+            "message": "ack",
+            "kind": "return"
+          },
+          {
+            "from": "API Gateway",
+            "to": "Web App",
+            "message": "validation success",
+            "kind": "return"
+          },
+          {
+            "from": "Web App",
+            "to": "User",
+            "message": "shows upload confirmed",
+            "kind": "return"
+          }
+        ]
+      },
+      {
+        "title": "FR-2 Camera Capture",
+        "covers": [
+          "FR-2"
+        ],
+        "participants": [
+          {
+            "name": "User",
+            "kind": "actor"
+          },
+          {
+            "name": "Web App",
+            "kind": "participant"
+          },
+          {
+            "name": "API Gateway",
+            "kind": "participant"
+          },
+          {
+            "name": "ConsentLog",
+            "kind": "database"
+          }
+        ],
+        "steps": [
+          {
+            "from": "User",
+            "to": "Web App",
+            "message": "clicks camera button",
+            "kind": "sync"
+          },
+          {
+            "from": "Web App",
+            "to": "User",
+            "message": "requests camera permission",
+            "kind": "sync"
+          },
+          {
+            "from": "User",
+            "to": "Web App",
+            "message": "grants permission",
+            "kind": "return"
+          },
+          {
+            "from": "Web App",
+            "to": "User",
+            "message": "captures and displays image",
+            "kind": "return"
+          },
+          {
+            "from": "Web App",
+            "to": "API Gateway",
+            "message": "POST /log-consent (consent details)",
+            "kind": "async"
+          },
+          {
+            "from": "API Gateway",
+            "to": "ConsentLog",
+            "message": "INSERT consent record (user, timestamp, granted)",
+            "kind": "async"
+          },
+          {
+            "from": "ConsentLog",
+            "to": "API Gateway",
+            "message": "ack",
+            "kind": "return"
+          },
+          {
+            "from": "API Gateway",
+            "to": "Web App",
+            "message": "consent logged",
+            "kind": "return"
+          }
+        ]
+      },
+      {
+        "title": "FR-3 Detection Processing - Check Image",
+        "covers": [
+          "FR-3"
+        ],
+        "participants": [
+          {
+            "name": "User",
+            "kind": "actor"
+          },
+          {
+            "name": "Web App",
+            "kind": "participant"
+          },
+          {
+            "name": "API Gateway",
+            "kind": "participant"
+          },
+          {
+            "name": "Inference Service",
+            "kind": "participant"
+          }
+        ],
+        "steps": [
+          {
+            "from": "User",
+            "to": "Web App",
+            "message": "clicks 'Check Image' button",
+            "kind": "sync"
+          },
+          {
+            "from": "Web App",
+            "to": "User",
+            "message": "shows animated processing indicator",
+            "kind": "return"
+          },
+          {
+            "from": "Web App",
+            "to": "API Gateway",
+            "message": "POST /analyze (image data)",
+            "kind": "async"
+          },
+          {
+            "from": "API Gateway",
+            "to": "Inference Service",
+            "message": "forward analysis request",
+            "kind": "async"
+          },
+          {
+            "from": "Inference Service",
+            "to": "API Gateway",
+            "message": "analysis result (category, confidence, heatmap)",
+            "kind": "return"
+          },
+          {
+            "from": "API Gateway",
+            "to": "Web App",
+            "message": "returns classification & confidence",
+            "kind": "return"
+          },
+          {
+            "from": "Web App",
+            "to": "User",
+            "message": "hides indicator, displays result with heatmap",
+            "kind": "return"
+          }
+        ]
+      },
+      {
+        "title": "FR-4 Detection Processing - Classification",
+        "covers": [
+          "FR-4"
+        ],
+        "participants": [
+          {
+            "name": "User",
+            "kind": "actor"
+          },
+          {
+            "name": "Web App",
+            "kind": "participant"
+          },
+          {
+            "name": "API Gateway",
+            "kind": "participant"
+          },
+          {
+            "name": "Inference Service",
+            "kind": "participant"
+          },
+          {
+            "name": "ModelVersion",
+            "kind": "database"
+          }
+        ],
+        "steps": [
+          {
+            "from": "User",
+            "to": "Web App",
+            "message": "initiates analysis",
+            "kind": "sync"
+          },
+          {
+            "from": "Web App",
+            "to": "API Gateway",
+            "message": "sends image for classification",
+            "kind": "async"
+          },
+          {
+            "from": "API Gateway",
+            "to": "ModelVersion",
+            "message": "GET current model version",
+            "kind": "sync"
+          },
+          {
+            "from": "ModelVersion",
+            "to": "API Gateway",
+            "message": "returns model metadata (version, thresholds)",
+            "kind": "return"
+          },
+          {
+            "from": "API Gateway",
+            "to": "Inference Service",
+            "message": "classify with model vX",
+            "kind": "async"
+          },
+          {
+            "from": "Inference Service",
+            "to": "API Gateway",
+            "message": "returns category (Likely Real/AI-Generated/Edited/Unclear) & confidence",
+            "kind": "return"
+          },
+          {
+            "from": "API Gateway",
+            "to": "Web App",
+            "message": "delivers classification result",
+            "kind": "return"
+          },
+          {
+            "from": "Web App",
+            "to": "User",
+            "message": "displays category & confidence score",
+            "kind": "return"
+          }
+        ]
+      }
+    ],
+    "deployment": {
+      "nodes": [
+        {
+          "id": "client",
+          "name": "User Browser",
+          "kind": "device",
+          "hosts": [
+            "web"
+          ]
+        },
+        {
+          "id": "api_server",
+          "name": "API Gateway Server",
+          "kind": "container",
+          "hosts": [
+            "api"
+          ]
+        },
+        {
+          "id": "inference_server",
+          "name": "Inference Service Cluster",
+          "kind": "container",
+          "hosts": [
+            "inference"
+          ]
+        },
+        {
+          "id": "db_server",
+          "name": "PostgreSQL Database",
+          "kind": "database",
+          "hosts": [
+            "db"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": "client",
+          "to": "api_server",
+          "protocol": "HTTPS"
+        },
+        {
+          "from": "api_server",
+          "to": "inference_server",
+          "protocol": "HTTPS"
+        },
+        {
+          "from": "api_server",
+          "to": "db_server",
+          "protocol": "TCP 5432"
+        },
+        {
+          "from": "inference_server",
+          "to": "db_server",
+          "protocol": "TCP 5432"
+        }
+      ],
+      "covers": [
+        "NFR-1",
+        "NFR-3",
+        "NFR-4",
+        "NFR-7"
+      ]
+    },
+    "api": {
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/auth/register",
+          "summary": "Register a new user",
+          "auth": false,
+          "request": "email, password",
+          "response": "User object with id",
+          "entity": "User",
+          "covers": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/login",
+          "summary": "Authenticate user and return JWT",
+          "auth": false,
+          "request": "email, password",
+          "response": "accessToken",
+          "entity": "User",
+          "covers": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/images/upload",
+          "summary": "Upload image file for analysis",
+          "auth": true,
+          "request": "multipart/form-data image file (JPEG/PNG/WebP, max 10MB)",
+          "response": "imageId, filename, size, uploadTimestamp",
+          "entity": "ValidationLog",
+          "covers": [
+            "FR-1",
+            "FR-9"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/detection/analyze",
+          "summary": "Run deepfake detection on uploaded image",
+          "auth": true,
+          "request": "imageId",
+          "response": "classification, confidenceScore, heatmapDataUrl, explanation, processingTimeMs",
+          "entity": "ModelVersion",
+          "covers": [
+            "FR-3",
+            "FR-4",
+            "FR-5",
+            "FR-6",
+            "NFR-1",
+            "NFR-6"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/model/version",
+          "summary": "Get currently deployed model version",
+          "auth": true,
+          "request": "",
+          "response": "version, description, deployedAt",
+          "entity": "ModelVersion",
+          "covers": [
+            "NFR-6"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/consent",
+          "summary": "Record user consent for model training",
+          "auth": true,
+          "request": "consentGiven (boolean)",
+          "response": "consentLogId, timestamp",
+          "entity": "ConsentLog",
+          "covers": [
+            "NFR-7"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/validation-logs",
+          "summary": "Retrieve validation failure logs (admin)",
+          "auth": true,
+          "request": "query params: limit, offset",
+          "response": "list of ValidationLog entries",
+          "entity": "ValidationLog",
+          "covers": [
+            "NFR-5"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/benchmark/run",
+          "summary": "Trigger benchmark run on verified dataset (admin)",
+          "auth": true,
+          "request": "modelVersionId, datasetName",
+          "response": "benchmarkRunId, status",
+          "entity": "BenchmarkRun",
+          "covers": [
+            "NFR-6"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/benchmark/runs",
+          "summary": "List benchmark runs with results (admin)",
+          "auth": true,
+          "request": "query params: limit, offset",
+          "response": "list of BenchmarkRun entries",
+          "entity": "BenchmarkRun",
+          "covers": [
+            "NFR-6"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/images/:id",
+          "summary": "Delete uploaded image and temporary data",
+          "auth": true,
+          "request": "imageId path parameter",
+          "response": "success boolean",
+          "entity": "ValidationLog",
+          "covers": [
+            "FR-8"
+          ]
+        }
+      ]
+    },
+    "classes": {
+      "classes": [
+        {
+          "name": "User",
+          "stereotype": "entity",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "email",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "passwordHash",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "consentForModelTraining",
+              "type": "Boolean",
+              "visibility": "-"
+            },
+            {
+              "name": "createdAt",
+              "type": "DateTime",
+              "visibility": "-"
+            },
+            {
+              "name": "updatedAt",
+              "type": "DateTime",
+              "visibility": "-"
+            }
+          ],
+          "methods": [
+            {
+              "name": "register",
+              "params": "email: string, password: string",
+              "returns": "User",
+              "visibility": "+"
+            },
+            {
+              "name": "verifyPassword",
+              "params": "password: string",
+              "returns": "Boolean",
+              "visibility": "+"
+            }
+          ],
+          "covers": []
+        },
+        {
+          "name": "ValidationLog",
+          "stereotype": "entity",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "fileName",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "fileSize",
+              "type": "Integer",
+              "visibility": "-"
+            },
+            {
+              "name": "fileType",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "errorMessage",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "timestamp",
+              "type": "DateTime",
+              "visibility": "-"
+            },
+            {
+              "name": "clientIp",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "userId",
+              "type": "String",
+              "visibility": "-"
+            }
+          ],
+          "methods": [],
+          "covers": [
+            "NFR-5"
+          ]
+        },
+        {
+          "name": "ModelVersion",
+          "stereotype": "entity",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "version",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "description",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "deployedAt",
+              "type": "DateTime",
+              "visibility": "-"
+            },
+            {
+              "name": "isActive",
+              "type": "Boolean",
+              "visibility": "-"
+            },
+            {
+              "name": "createdAt",
+              "type": "DateTime",
+              "visibility": "-"
+            }
+          ],
+          "methods": [],
+          "covers": [
+            "NFR-6"
+          ]
+        },
+        {
+          "name": "BenchmarkRun",
+          "stereotype": "entity",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "modelVersionId",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "datasetName",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "totalImages",
+              "type": "Integer",
+              "visibility": "-"
+            },
+            {
+              "name": "falsePositiveCount",
+              "type": "Integer",
+              "visibility": "-"
+            },
+            {
+              "name": "falsePositiveRate",
+              "type": "Float",
+              "visibility": "-"
+            },
+            {
+              "name": "runTimestamp",
+              "type": "DateTime",
+              "visibility": "-"
+            },
+            {
+              "name": "passedThreshold",
+              "type": "Boolean",
+              "visibility": "-"
+            }
+          ],
+          "methods": [],
+          "covers": [
+            "NFR-6"
+          ]
+        },
+        {
+          "name": "ConsentLog",
+          "stereotype": "entity",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "userId",
+              "type": "String",
+              "visibility": "-"
+            },
+            {
+              "name": "consentGiven",
+              "type": "Boolean",
+              "visibility": "-"
+            },
+            {
+              "name": "timestamp",
+              "type": "DateTime",
+              "visibility": "-"
+            },
+            {
+              "name": "ipAddress",
+              "type": "String",
+              "visibility": "-"
+            }
+          ],
+          "methods": [],
+          "covers": [
+            "NFR-7"
+          ]
+        },
+        {
+          "name": "AuthController",
+          "stereotype": "controller",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "register",
+              "params": "email: string, password: string",
+              "returns": "User",
+              "visibility": "+"
+            },
+            {
+              "name": "login",
+              "params": "email: string, password: string",
+              "returns": "string",
+              "visibility": "+"
+            }
+          ],
+          "covers": []
+        },
+        {
+          "name": "AuthService",
+          "stereotype": "service",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "createUser",
+              "params": "email: string, passwordHash: string",
+              "returns": "User",
+              "visibility": "+"
+            },
+            {
+              "name": "findByEmail",
+              "params": "email: string",
+              "returns": "User",
+              "visibility": "+"
+            },
+            {
+              "name": "generateToken",
+              "params": "userId: string",
+              "returns": "string",
+              "visibility": "+"
+            }
+          ],
+          "covers": []
+        },
+        {
+          "name": "ImageController",
+          "stereotype": "controller",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "upload",
+              "params": "file: UploadFile, userId: string",
+              "returns": "ImageUploadResponse",
+              "visibility": "+"
+            },
+            {
+              "name": "deleteImage",
+              "params": "imageId: string, userId: string",
+              "returns": "Boolean",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "FR-1",
+            "FR-9",
+            "FR-8"
+          ]
+        },
+        {
+          "name": "ImageService",
+          "stereotype": "service",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "validateAndStore",
+              "params": "file: UploadFile, userId: string",
+              "returns": "ImageMetadata",
+              "visibility": "+"
+            },
+            {
+              "name": "removeImage",
+              "params": "imageId: string",
+              "returns": "Boolean",
+              "visibility": "+"
+            },
+            {
+              "name": "logValidationFailure",
+              "params": "fileName: string, fileSize: int, fileType: string, error: string, clientIp: string, userId: string",
+              "returns": "ValidationLog",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "FR-1",
+            "FR-9",
+            "NFR-5"
+          ]
+        },
+        {
+          "name": "DetectionController",
+          "stereotype": "controller",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "analyze",
+              "params": "imageId: string, userId: string",
+              "returns": "DetectionResult",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "FR-3",
+            "FR-4",
+            "FR-5",
+            "FR-6",
+            "NFR-1",
+            "NFR-6"
+          ]
+        },
+        {
+          "name": "DetectionService",
+          "stereotype": "service",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "runInference",
+              "params": "imagePath: string, modelVersion: ModelVersion",
+              "returns": "InferenceOutput",
+              "visibility": "+"
+            },
+            {
+              "name": "generateHeatmap",
+              "params": "imagePath: string, anomalyMap: Float[][]",
+              "returns": "string",
+              "visibility": "+"
+            },
+            {
+              "name": "formatExplanation",
+              "params": "classification: string, confidence: float, heatmapRegions: Region[]",
+              "returns": "string",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "FR-3",
+            "FR-4",
+            "FR-5",
+            "FR-6",
+            "NFR-1",
+            "NFR-6"
+          ]
+        },
+        {
+          "name": "ModelController",
+          "stereotype": "controller",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "getActiveVersion",
+              "params": "",
+              "returns": "ModelVersion",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "NFR-6"
+          ]
+        },
+        {
+          "name": "ModelService",
+          "stereotype": "service",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "getActiveModel",
+              "params": "",
+              "returns": "ModelVersion",
+              "visibility": "+"
+            },
+            {
+              "name": "loadModel",
+              "params": "version: string",
+              "returns": "Model",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "NFR-6"
+          ]
+        },
+        {
+          "name": "ConsentController",
+          "stereotype": "controller",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "recordConsent",
+              "params": "userId: string, consentGiven: boolean, ipAddress: string",
+              "returns": "ConsentLog",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "NFR-7"
+          ]
+        },
+        {
+          "name": "ConsentService",
+          "stereotype": "service",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "saveConsent",
+              "params": "userId: string, consentGiven: boolean, ipAddress: string",
+              "returns": "ConsentLog",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "NFR-7"
+          ]
+        },
+        {
+          "name": "ValidationLogController",
+          "stereotype": "controller",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "listLogs",
+              "params": "limit: int, offset: int",
+              "returns": "ValidationLog[]",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "NFR-5"
+          ]
+        },
+        {
+          "name": "ValidationLogService",
+          "stereotype": "service",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "findAll",
+              "params": "limit: int, offset: int",
+              "returns": "ValidationLog[]",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "NFR-5"
+          ]
+        },
+        {
+          "name": "BenchmarkController",
+          "stereotype": "controller",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "runBenchmark",
+              "params": "modelVersionId: string, datasetName: string",
+              "returns": "BenchmarkRun",
+              "visibility": "+"
+            },
+            {
+              "name": "listRuns",
+              "params": "limit: int, offset: int",
+              "returns": "BenchmarkRun[]",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "NFR-6"
+          ]
+        },
+        {
+          "name": "BenchmarkService",
+          "stereotype": "service",
+          "attributes": [],
+          "methods": [
+            {
+              "name": "executeBenchmark",
+              "params": "modelVersionId: string, datasetName: string",
+              "returns": "BenchmarkRun",
+              "visibility": "+"
+            },
+            {
+              "name": "getRuns",
+              "params": "limit: int, offset: int",
+              "returns": "BenchmarkRun[]",
+              "visibility": "+"
+            }
+          ],
+          "covers": [
+            "NFR-6"
+          ]
+        }
+      ],
+      "classRelations": [
+        {
+          "from": "AuthController",
+          "to": "AuthService",
+          "type": "dependency",
+          "label": "uses"
+        },
+        {
+          "from": "AuthService",
+          "to": "User",
+          "type": "dependency",
+          "label": "manages"
+        },
+        {
+          "from": "ImageController",
+          "to": "ImageService",
+          "type": "dependency",
+          "label": "uses"
+        },
+        {
+          "from": "ImageService",
+          "to": "ValidationLog",
+          "type": "dependency",
+          "label": "logs validation failures"
+        },
+        {
+          "from": "DetectionController",
+          "to": "DetectionService",
+          "type": "dependency",
+          "label": "uses"
+        },
+        {
+          "from": "DetectionService",
+          "to": "ModelVersion",
+          "type": "dependency",
+          "label": "uses active model"
+        },
+        {
+          "from": "ModelController",
+          "to": "ModelService",
+          "type": "dependency",
+          "label": "uses"
+        },
+        {
+          "from": "ModelService",
+          "to": "ModelVersion",
+          "type": "dependency",
+          "label": "manages"
+        },
+        {
+          "from": "ConsentController",
+          "to": "ConsentService",
+          "type": "dependency",
+          "label": "uses"
+        },
+        {
+          "from": "ConsentService",
+          "to": "ConsentLog",
+          "type": "dependency",
+          "label": "records"
+        },
+        {
+          "from": "ConsentService",
+          "to": "User",
+          "type": "dependency",
+          "label": "updates consent flag"
+        },
+        {
+          "from": "ValidationLogController",
+          "to": "ValidationLogService",
+          "type": "dependency",
+          "label": "uses"
+        },
+        {
+          "from": "ValidationLogService",
+          "to": "ValidationLog",
+          "type": "dependency",
+          "label": "queries"
+        },
+        {
+          "from": "BenchmarkController",
+          "to": "BenchmarkService",
+          "type": "dependency",
+          "label": "uses"
+        },
+        {
+          "from": "BenchmarkService",
+          "to": "BenchmarkRun",
+          "type": "dependency",
+          "label": "creates and queries"
+        },
+        {
+          "from": "BenchmarkService",
+          "to": "ModelVersion",
+          "type": "dependency",
+          "label": "benchmarks"
+        }
+      ]
+    },
+    "behaviour": {
+      "systemName": "Deepfake Image Detector",
+      "actors": [
+        {
+          "name": "User",
+          "description": "Person using the system to upload or capture images for deepfake detection."
+        },
+        {
+          "name": "Device Camera",
+          "description": "Hardware camera on the user's device used to capture still images."
+        }
+      ],
+      "useCases": [
+        {
+          "id": "UC-1",
+          "name": "Upload Image",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "FR-1",
+            "FR-9",
+            "NFR-5"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-2",
+          "name": "Capture Image via Camera",
+          "actors": [
+            "User",
+            "Device Camera"
+          ],
+          "covers": [
+            "FR-2"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-3",
+          "name": "Initiate Deepfake Analysis",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "FR-3",
+            "FR-4",
+            "FR-5",
+            "NFR-1",
+            "NFR-6"
+          ],
+          "includes": [
+            "UC-4",
+            "UC-5"
+          ],
+          "extends": []
+        },
+        {
+          "id": "UC-4",
+          "name": "Display Classification Result with Confidence",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "FR-4",
+            "FR-5"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-5",
+          "name": "Display Heatmap and Explanation",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "FR-6"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-6",
+          "name": "Manage History",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "FR-7"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-7",
+          "name": "Clear Current Image",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "FR-8"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-8",
+          "name": "Validate File",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "FR-9",
+            "NFR-5"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-9",
+          "name": "Handle Errors",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "FR-9",
+            "NFR-5"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-10",
+          "name": "Ensure Accessibility Compliance",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "NFR-2"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-11",
+          "name": "Secure Data Transmission",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "NFR-3",
+            "NFR-7"
+          ],
+          "includes": [],
+          "extends": []
+        },
+        {
+          "id": "UC-12",
+          "name": "Cross-browser Responsive Functionality",
+          "actors": [
+            "User"
+          ],
+          "covers": [
+            "NFR-4"
+          ],
+          "includes": [],
+          "extends": []
+        }
+      ],
+      "activity": {
+        "name": "Analyze Image for Deepfake Detection",
+        "covers": [
+          "FR-1",
+          "FR-2",
+          "FR-3",
+          "FR-4",
+          "FR-5",
+          "FR-6",
+          "FR-8",
+          "NFR-1",
+          "NFR-6"
+        ],
+        "steps": [
+          {
+            "id": "s1",
+            "type": "start",
+            "label": "Start",
+            "next": [
+              {
+                "to": "s2",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s2",
+            "type": "action",
+            "label": "User chooses image source (upload or camera)",
+            "next": [
+              {
+                "to": "s3",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s3",
+            "type": "action",
+            "label": "System obtains image (upload or camera capture)",
+            "next": [
+              {
+                "to": "s4",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s4",
+            "type": "action",
+            "label": "System validates image format and size",
+            "next": [
+              {
+                "to": "s5",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s5",
+            "type": "decision",
+            "label": "Validation passed?",
+            "next": [
+              {
+                "to": "s6",
+                "label": "Yes"
+              },
+              {
+                "to": "s10",
+                "label": "No"
+              }
+            ]
+          },
+          {
+            "id": "s6",
+            "type": "action",
+            "label": "System displays image preview",
+            "next": [
+              {
+                "to": "s7",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s7",
+            "type": "action",
+            "label": "User clicks \"Check Image\"",
+            "next": [
+              {
+                "to": "s8",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s8",
+            "type": "action",
+            "label": "System shows processing indicator",
+            "next": [
+              {
+                "to": "s9",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s9",
+            "type": "action",
+            "label": "System performs deepfake analysis",
+            "next": [
+              {
+                "to": "s11",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s10",
+            "type": "action",
+            "label": "System shows validation error message",
+            "next": [
+              {
+                "to": "s14",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s11",
+            "type": "action",
+            "label": "System classifies image and computes confidence",
+            "next": [
+              {
+                "to": "s12",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s12",
+            "type": "decision",
+            "label": "Confidence >= 60%?",
+            "next": [
+              {
+                "to": "s13",
+                "label": "Yes"
+              },
+              {
+                "to": "s14",
+                "label": "No"
+              }
+            ]
+          },
+          {
+            "id": "s13",
+            "type": "action",
+            "label": "Display classification with confidence and heatmap",
+            "next": [
+              {
+                "to": "s15",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s14",
+            "type": "action",
+            "label": "Display \"Result Unclear\" with confidence and heatmap",
+            "next": [
+              {
+                "to": "s15",
+                "label": ""
+              }
+            ]
+          },
+          {
+            "id": "s15",
+            "type": "end",
+            "label": "End",
+            "next": []
+          }
+        ]
+      },
+      "dfd": {
+        "externalEntities": [
+          "User",
+          "Device Camera"
+        ],
+        "level0": {
+          "flows": [
+            {
+              "from": "User",
+              "to": "System",
+              "data": "Image File (Upload), Analysis Request, Delete Entry Request, Clear History Request"
+            },
+            {
+              "from": "System",
+              "to": "User",
+              "data": "Image Preview, Processing Indicator, Classification Result, Confidence Score, Heatmap Overlay, Explanation, History List, Error Messages"
+            },
+            {
+              "from": "Device Camera",
+              "to": "System",
+              "data": "Captured Image"
+            },
+            {
+              "from": "System",
+              "to": "Device Camera",
+              "data": "Camera Access Request"
+            }
+          ]
+        },
+        "level1": {
+          "processes": [
+            {
+              "id": "1.0",
+              "name": "Image Acquisition",
+              "covers": [
+                "FR-1",
+                "FR-2",
+                "FR-9",
+                "NFR-5"
+              ]
+            },
+            {
+              "id": "2.0",
+              "name": "Image Validation",
+              "covers": [
+                "FR-9",
+                "NFR-5"
+              ]
+            },
+            {
+              "id": "3.0",
+              "name": "Deepfake Analysis",
+              "covers": [
+                "FR-3",
+                "FR-4",
+                "FR-5",
+                "FR-6",
+                "NFR-1",
+                "NFR-6"
+              ]
+            },
+            {
+              "id": "4.0",
+              "name": "Result Presentation",
+              "covers": [
+                "FR-4",
+                "FR-5",
+                "FR-6"
+              ]
+            },
+            {
+              "id": "5.0",
+              "name": "History Management",
+              "covers": [
+                "FR-7"
+              ]
+            },
+            {
+              "id": "6.0",
+              "name": "Security & Compliance",
+              "covers": [
+                "NFR-2",
+                "NFR-3",
+                "NFR-4",
+                "NFR-7"
+              ]
+            }
+          ],
+          "stores": [
+            {
+              "id": "D1",
+              "name": "Local History Store"
+            },
+            {
+              "id": "D2",
+              "name": "Temporary Image Buffer"
+            }
+          ],
+          "flows": [
+            {
+              "from": "User",
+              "to": "1.0",
+              "data": "Image File (Upload)"
+            },
+            {
+              "from": "Device Camera",
+              "to": "1.0",
+              "data": "Captured Image"
+            },
+            {
+              "from": "1.0",
+              "to": "D2",
+              "data": "Raw Image Data"
+            },
+            {
+              "from": "1.0",
+              "to": "User",
+              "data": "Image Preview"
+            },
+            {
+              "from": "2.0",
+              "to": "D2",
+              "data": "Read Raw Image Data"
+            },
+            {
+              "from": "2.0",
+              "to": "3.0",
+              "data": "Validated Image"
+            },
+            {
+              "from": "2.0",
+              "to": "User",
+              "data": "Validation Error"
+            },
+            {
+              "from": "3.0",
+              "to": "4.0",
+              "data": "Analysis Result (classification, confidence, heatmap data)"
+            },
+            {
+              "from": "4.0",
+              "to": "User",
+              "data": "Classification Result, Confidence Score, Heatmap Overlay, Explanation"
+            },
+            {
+              "from": "4.0",
+              "to": "5.0",
+              "data": "Analysis Record"
+            },
+            {
+              "from": "5.0",
+              "to": "D1",
+              "data": "History Entry"
+            },
+            {
+              "from": "5.0",
+              "to": "User",
+              "data": "History List"
+            },
+            {
+              "from": "User",
+              "to": "5.0",
+              "data": "Delete Entry Request, Clear History Request"
+            },
+            {
+              "from": "User",
+              "to": "6.0",
+              "data": "Encrypted Image Data (TLS 1.3)"
+            },
+            {
+              "from": "6.0",
+              "to": "User",
+              "data": "Encrypted Analysis Response"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "schemaCode": {
+    "language": "sql",
+    "code": "-- PostgreSQL schema generated from the approved design\n\n-- Registered user account for authentication and consent tracking.\nCREATE TABLE \"user\" (\n  \"id\" UUID NOT NULL,\n  \"email\" VARCHAR(255) NOT NULL UNIQUE,\n  \"password_hash\" VARCHAR(255) NOT NULL,\n  \"consent_for_model_training\" BOOLEAN NOT NULL,\n  \"created_at\" TIMESTAMP NOT NULL,\n  \"updated_at\" TIMESTAMP NOT NULL,\n  PRIMARY KEY (\"id\")\n);\n\n-- Logs validation failures for uploaded files without storing file content.\nCREATE TABLE \"validation_log\" (\n  \"id\" UUID NOT NULL,\n  \"file_name\" VARCHAR(255) NOT NULL,\n  \"file_size\" INTEGER NOT NULL,\n  \"file_type\" VARCHAR(255) NOT NULL,\n  \"error_message\" TEXT NOT NULL,\n  \"timestamp\" TIMESTAMP NOT NULL,\n  \"client_ip\" VARCHAR(255),\n  \"user_id\" UUID,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"user\"(\"id\")\n);\n\n-- Tracks deployed model versions for benchmarking and audit.\nCREATE TABLE \"model_version\" (\n  \"id\" UUID NOT NULL,\n  \"version\" VARCHAR(255) NOT NULL UNIQUE,\n  \"description\" TEXT,\n  \"deployed_at\" TIMESTAMP NOT NULL,\n  \"is_active\" BOOLEAN NOT NULL,\n  \"created_at\" TIMESTAMP NOT NULL,\n  PRIMARY KEY (\"id\")\n);\n\n-- Records benchmark results to monitor false positive rate.\nCREATE TABLE \"benchmark_run\" (\n  \"id\" UUID NOT NULL,\n  \"model_version_id\" UUID NOT NULL,\n  \"dataset_name\" VARCHAR(255) NOT NULL,\n  \"total_images\" INTEGER NOT NULL,\n  \"false_positive_count\" INTEGER NOT NULL,\n  \"false_positive_rate\" DECIMAL(10,2) NOT NULL,\n  \"run_timestamp\" TIMESTAMP NOT NULL,\n  \"passed_threshold\" BOOLEAN NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"model_version_id\") REFERENCES \"model_version\"(\"id\")\n);\n\n-- Audit trail of user consent changes for model training.\nCREATE TABLE \"consent_log\" (\n  \"id\" UUID NOT NULL,\n  \"user_id\" UUID NOT NULL,\n  \"consent_given\" BOOLEAN NOT NULL,\n  \"timestamp\" TIMESTAMP NOT NULL,\n  \"ip_address\" VARCHAR(255),\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"user\"(\"id\")\n);\n"
+  }
+}

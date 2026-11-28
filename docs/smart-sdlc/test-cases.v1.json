@@ -1,0 +1,273 @@
+[
+  {
+    "id": "TC-1",
+    "requirementIds": [
+      "FR-1"
+    ],
+    "title": "Upload valid JPEG image under 10 MB successfully",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "User is on the main upload screen.",
+    "given": "A valid JPEG file of size 5 MB on local storage",
+    "when": "The user selects and uploads the JPEG file",
+    "then": "The image is displayed on screen within 1 second of selection.",
+    "automatable": true
+  },
+  {
+    "id": "TC-2",
+    "requirementIds": [
+      "FR-1",
+      "FR-9"
+    ],
+    "title": "Reject unsupported file format upload",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "User is on the upload screen.",
+    "given": "A file with a BMP or GIF format",
+    "when": "The user attempts to upload the file",
+    "then": "The system rejects the file and displays the exact error message 'Unsupported file format. Please upload JPEG, PNG, or WebP images under 10 MB.'",
+    "automatable": true
+  },
+  {
+    "id": "TC-3",
+    "requirementIds": [
+      "FR-1",
+      "FR-9"
+    ],
+    "title": "Reject valid format file exceeding 10 MB size limit",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "User is on the upload screen.",
+    "given": "A PNG image file of size 10.5 MB",
+    "when": "The user attempts to upload the file",
+    "then": "The system prevents upload and displays 'Unsupported file format. Please upload JPEG, PNG, or WebP images under 10 MB.'",
+    "automatable": true
+  },
+  {
+    "id": "TC-4",
+    "requirementIds": [
+      "FR-2"
+    ],
+    "title": "Capture still image from device camera upon granting permission",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "Device has a functional camera.",
+    "given": "The user clicks the camera capture option and grants camera permissions when prompted",
+    "when": "The user takes a snapshot",
+    "then": "The captured still image is displayed on screen within 2 seconds of capture.",
+    "automatable": true
+  },
+  {
+    "id": "TC-5",
+    "requirementIds": [
+      "FR-2"
+    ],
+    "title": "Handle camera permission denial gracefully",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "Device camera permission prompt is active.",
+    "given": "The user selects the camera capture option",
+    "when": "The user denies camera access permission",
+    "then": "The system displays an error informing the user that camera access is required.",
+    "automatable": true
+  },
+  {
+    "id": "TC-6",
+    "requirementIds": [
+      "FR-3"
+    ],
+    "title": "Trigger analysis and show animated progress within 500ms",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "An image has been successfully uploaded or captured.",
+    "given": "The 'Check Image' button is visible and active",
+    "when": "The user clicks the 'Check Image' button",
+    "then": "An animated processing indicator is displayed on screen within 500 milliseconds.",
+    "automatable": true
+  },
+  {
+    "id": "TC-7",
+    "requirementIds": [
+      "FR-4",
+      "FR-5"
+    ],
+    "title": "Classify image into valid category with confidence >= 60%",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "An image has been submitted for analysis.",
+    "given": "Analysis completes with model confidence at 85%",
+    "when": "The result is returned within 10 seconds",
+    "then": "The system displays the exact classification ('Likely Real', 'Likely AI-Generated', or 'Likely Edited') along with an 85% confidence score.",
+    "automatable": true
+  },
+  {
+    "id": "TC-8",
+    "requirementIds": [
+      "FR-4",
+      "FR-5",
+      "NFR-6"
+    ],
+    "title": "Auto-classify as 'Result Unclear' when confidence is below 60%",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "An image has been submitted for analysis.",
+    "given": "Analysis completes with model confidence at 54%",
+    "when": "The classification output is evaluated",
+    "then": "The system automatically sets and displays the classification as 'Result Unclear'.",
+    "automatable": true
+  },
+  {
+    "id": "TC-9",
+    "requirementIds": [
+      "FR-6"
+    ],
+    "title": "Display proportional red visual heatmap overlay and plain-language explanation",
+    "type": "functional",
+    "priority": "medium",
+    "preconditions": "Analysis for an uploaded image is completed.",
+    "given": "The detailed analysis results view",
+    "when": "The visual output renders",
+    "then": "A visual heatmap overlay displays red intensity proportional to anomaly probability alongside a plain-language explanation in non-technical terms.",
+    "automatable": true
+  },
+  {
+    "id": "TC-10",
+    "requirementIds": [
+      "FR-7"
+    ],
+    "title": "Store and manage up to 50 local analysis history entries",
+    "type": "functional",
+    "priority": "medium",
+    "preconditions": "50 analysis operations have been executed locally.",
+    "given": "The history panel is opened",
+    "when": "The user views the history",
+    "then": "The last 50 entries with image previews, timestamps, results, and confidence scores are listed.",
+    "automatable": true
+  },
+  {
+    "id": "TC-11",
+    "requirementIds": [
+      "FR-7"
+    ],
+    "title": "Delete single entry and clear entire local history",
+    "type": "functional",
+    "priority": "medium",
+    "preconditions": "History panel contains analysis records.",
+    "given": "The history panel is active",
+    "when": "The user deletes one entry and then clicks 'Clear All History'",
+    "then": "The individual entry is removed immediately, and clicking 'Clear All History' empties the history panel.",
+    "automatable": true
+  },
+  {
+    "id": "TC-12",
+    "requirementIds": [
+      "FR-8"
+    ],
+    "title": "Clear current image and reset application state with 'Clear' button",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "An image has been analyzed and results are on screen.",
+    "given": "The 'Clear' button is visible",
+    "when": "The user clicks the 'Clear' button",
+    "then": "The displayed image, heatmap, and analysis results are removed, returning to the initial upload/capture screen.",
+    "automatable": true
+  },
+  {
+    "id": "TC-13",
+    "requirementIds": [
+      "NFR-1"
+    ],
+    "title": "Verify deepfake analysis execution time within 10 seconds SLA",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "Network connection is at minimum 10 Mbps downstream.",
+    "given": "A benchmark dataset of images up to 10 MB",
+    "when": "100 image analysis requests are submitted",
+    "then": "At least 95 of the requests complete and return results within 10 seconds.",
+    "automatable": true
+  },
+  {
+    "id": "TC-14",
+    "requirementIds": [
+      "NFR-2"
+    ],
+    "title": "Verify WCAG 2.1 AA keyboard navigation, contrast, and scaling",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "Application UI loaded in browser.",
+    "given": "Accessibility testing tools and keyboard controls",
+    "when": "Executing keyboard tab sequences, measuring contrast, and zooming text to 200%",
+    "then": "All elements are keyboard navigable, text contrast ratio is >= 4.5:1, and text resizes up to 200% without loss of functionality.",
+    "automatable": true
+  },
+  {
+    "id": "TC-15",
+    "requirementIds": [
+      "NFR-3"
+    ],
+    "title": "Verify TLS 1.3 encryption and zero persistent server-side image storage",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "Backend API deployed in test environment.",
+    "given": "Active API requests over network",
+    "when": "Inspecting network protocols and server file system post-session",
+    "then": "All traffic uses TLS 1.3 with AES-256-GCM cipher suite and uploaded images are deleted from server storage post-session.",
+    "automatable": true
+  },
+  {
+    "id": "TC-16",
+    "requirementIds": [
+      "NFR-4"
+    ],
+    "title": "Verify responsive design and browser compatibility across platforms",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "Application tested across modern Chrome, Firefox, Safari, and Edge.",
+    "given": "Viewport dimensions set from 320px to 1920px",
+    "when": "Loading and using the application across desktop and mobile devices (iOS 15+, Android 11+)",
+    "then": "The UI renders accurately with responsive layouts and full functionality across all target platforms.",
+    "automatable": true
+  },
+  {
+    "id": "TC-17",
+    "requirementIds": [
+      "NFR-5"
+    ],
+    "title": "Reject corrupted or non-image files within 2 seconds and log failure",
+    "type": "functional",
+    "priority": "medium",
+    "preconditions": "API endpoint GET /api/validation-logs is accessible.",
+    "given": "A corrupted file disguised as a JPEG",
+    "when": "The file is uploaded to POST /api/images/upload",
+    "then": "The system rejects the upload within 2 seconds, returns an error, logs the validation failure, and does not store the file content.",
+    "automatable": true
+  },
+  {
+    "id": "TC-18",
+    "requirementIds": [
+      "NFR-6"
+    ],
+    "title": "Verify false positive rate below 5% on 10,000 authentic images benchmark",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "Benchmark endpoint POST /api/benchmark/run is operational.",
+    "given": "A dataset of 10,000 verified authentic images",
+    "when": "The benchmark test suite is executed",
+    "then": "The false positive rate for 'Likely Real' classifications is strictly less than 5%.",
+    "automatable": true
+  },
+  {
+    "id": "TC-19",
+    "requirementIds": [
+      "NFR-7"
+    ],
+    "title": "Verify user consent mechanism for AI model training data usage",
+    "type": "functional",
+    "priority": "high",
+    "preconditions": "User is logged in.",
+    "given": "The user privacy/consent options menu",
+    "when": "The user submits consent preference via POST /api/consent",
+    "then": "The consent choice is registered, and images are strictly excluded from model training unless explicit opt-in consent was provided.",
+    "automatable": true
+  }
+]

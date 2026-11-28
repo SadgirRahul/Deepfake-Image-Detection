@@ -1,0 +1,296 @@
+{
+  "functional": [
+    {
+      "id": "FR-1",
+      "description": "The system shall allow users to upload an image file from local storage on desktop or mobile devices, accepting JPEG, PNG, and WebP formats up to 10 MB in size, and display the uploaded image on screen within 1 second of selection.",
+      "priority": "High",
+      "category": "Image Upload",
+      "subcategory": "File Selection",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "FR-2",
+      "description": "The system shall provide a camera capture option that accesses the device camera with user permission, captures a still image, and displays the captured image on screen within 2 seconds of capture.",
+      "priority": "High",
+      "category": "Camera Capture",
+      "subcategory": "Live Capture",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "FR-3",
+      "description": "The system shall display a clearly labeled 'Check Image' button that initiates deepfake analysis when pressed, and show a processing indicator with animated progress within 500 milliseconds of button press.",
+      "priority": "High",
+      "category": "Detection Processing",
+      "subcategory": "Analysis Initiation",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "FR-4",
+      "description": "The system shall classify the analyzed image into exactly one of four categories: 'Likely Real', 'Likely AI-Generated', 'Likely Edited', or 'Result Unclear', and display the classification result within 10 seconds of analysis start for images up to 10 MB.",
+      "priority": "High",
+      "category": "Detection Processing",
+      "subcategory": "Classification Output",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "FR-5",
+      "description": "The system shall display a confidence score as a percentage (0-100%) alongside the classification result, where scores below 60% automatically trigger the 'Result Unclear' classification.",
+      "priority": "High",
+      "category": "Result Display",
+      "subcategory": "Confidence Indication",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "FR-6",
+      "description": "The system shall generate and display a visual heatmap overlay on the analyzed image highlighting suspicious regions with red color intensity proportional to anomaly probability, and provide a plain-language explanation of findings using non-technical terms.",
+      "priority": "Medium",
+      "category": "Result Display",
+      "subcategory": "Visual Explanation",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "FR-7",
+      "description": "The system shall maintain a local-only history of the last 50 analyzed images with their results, timestamps, and confidence scores, accessible via a history panel, and allow users to delete individual entries or clear the entire history.",
+      "priority": "Medium",
+      "category": "History Management",
+      "subcategory": "Local History",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "FR-8",
+      "description": "The system shall allow users to remove the currently displayed image and return to the initial upload/capture state with a single 'Clear' button click, resetting all analysis results.",
+      "priority": "High",
+      "category": "Image Upload",
+      "subcategory": "Image Removal",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "FR-9",
+      "description": "The system shall validate uploaded files and display a specific error message 'Unsupported file format. Please upload JPEG, PNG, or WebP images under 10 MB.' when file type or size constraints are violated.",
+      "priority": "High",
+      "category": "Error Handling",
+      "subcategory": "File Validation",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    }
+  ],
+  "nonFunctional": [
+    {
+      "id": "NFR-1",
+      "description": "The system shall complete deepfake analysis and display results within 10 seconds for 95% of images up to 10 MB on a standard broadband connection (minimum 10 Mbps downstream).",
+      "priority": "High",
+      "category": "Performance",
+      "subcategory": "Response Time",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "NFR-2",
+      "description": "The system shall achieve WCAG 2.1 AA compliance for all user-facing interfaces, including keyboard navigation, screen reader compatibility, color contrast ratios of at least 4.5:1, and text resizing up to 200% without loss of functionality.",
+      "priority": "High",
+      "category": "Usability",
+      "subcategory": "Accessibility",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "NFR-3",
+      "description": "The system shall encrypt all image data in transit using TLS 1.3 with AES-256-GCM cipher suites and ensure no persistent server-side storage of user images beyond the active analysis session, verified by annual third-party penetration testing.",
+      "priority": "High",
+      "category": "Security",
+      "subcategory": "Data Encryption",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "NFR-4",
+      "description": "The system shall render and function correctly on Chrome, Firefox, Safari, and Edge browsers (latest two versions each) across Windows 10+, macOS 11+, iOS 15+, and Android 11+ with responsive layouts adapting to viewports from 320px to 1920px width.",
+      "priority": "High",
+      "category": "Availability",
+      "subcategory": "Cross-Platform Compatibility",
+      "ambiguity": {
+        "isAmbiguous": true,
+        "ambiguousTerms": [
+          "fast"
+        ],
+        "suggestedRewrite": "Response time shall not exceed 2 seconds for 95% of requests under normal load.",
+        "reason": "Vague terms with no measurable criterion: fast"
+      },
+      "qualitySignals": {
+        "testable": false,
+        "specific": true,
+        "unambiguous": false
+      }
+    },
+    {
+      "id": "NFR-5",
+      "description": "The system shall reject corrupted or non-image files with a specific error message within 2 seconds of upload attempt, and log validation failures for monitoring without storing the rejected file content.",
+      "priority": "Medium",
+      "category": "Data Validation",
+      "subcategory": "Input Sanitization",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "NFR-6",
+      "description": "The system shall default to 'Result Unclear' classification when model confidence falls below 60%, and maintain a false positive rate below 5% for 'Likely Real' classifications on a benchmark dataset of 10,000 verified authentic images.",
+      "priority": "High",
+      "category": "Reliability",
+      "subcategory": "Classification Accuracy",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    },
+    {
+      "id": "NFR-7",
+      "description": "The system shall ensure all uploaded images are processed client-side or transmitted via encrypted HTTPS/TLS 1.3 connections, never stored on servers beyond the analysis session, and never used for model training without explicit user consent.",
+      "priority": "High",
+      "category": "Security",
+      "subcategory": "Data Protection",
+      "ambiguity": {
+        "isAmbiguous": false,
+        "ambiguousTerms": [],
+        "suggestedRewrite": "",
+        "reason": "No vague language detected."
+      },
+      "qualitySignals": {
+        "testable": true,
+        "specific": true,
+        "unambiguous": true
+      }
+    }
+  ]
+}
