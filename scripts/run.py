@@ -15,12 +15,15 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+from src.paths import DEFAULT_DATA_DIR, DEFAULT_MODEL_PATH, DEFAULT_MODELS_DIR  # noqa: E402
 
 
 def print_banner():
@@ -51,9 +54,9 @@ def main():
         ),
     )
     parser.add_argument("--image", default=None, help="Image path (for predict mode)")
-    parser.add_argument("--data_dir", default="F:/Dataset", help="Dataset root directory")
-    parser.add_argument("--model_path", default="f:/CV_CP/models/best_model.pth", help="Model weights path")
-    parser.add_argument("--save_dir", default="f:/CV_CP/models", help="Model save directory")
+    parser.add_argument("--data_dir", default=DEFAULT_DATA_DIR, help="Dataset root directory (env: DATASET_DIR)")
+    parser.add_argument("--model_path", default=DEFAULT_MODEL_PATH, help="Model weights path (env: MODEL_PATH)")
+    parser.add_argument("--save_dir", default=DEFAULT_MODELS_DIR, help="Model save directory (env: MODELS_DIR)")
     parser.add_argument("--batch_size", type=int, default=16, help="Batch size")
     parser.add_argument("--image_size", type=int, default=224, help="Input image size")
     parser.add_argument("--epochs", type=int, default=25, help="Total training epochs")
@@ -69,6 +72,7 @@ def main():
         help="Device: 'auto', 'cpu', or 'cuda'",
     )
     parser.add_argument("--port", type=int, default=7861, help="Port for the web app")
+    parser.add_argument("--host", default="127.0.0.1", help="Interface for the web app (default: localhost only)")
 
     args = parser.parse_args()
 
@@ -105,76 +109,78 @@ def main():
         plot_training_curves(history)
 
     elif args.mode == "evaluate":
-        from src.model import get_model
-        from src.dataset import get_dataloaders
-        from src.evaluate import (
-            evaluate_model,
-            plot_confusion_matrix,
-            plot_roc_curve,
-            plot_precision_recall_curve,
-            show_misclassified,
-            visualize_gradcam_samples,
-        )
-        import torch
+        from src.evaluate import run_evaluation
+        from src.model import ModelLoadError
 
-        model = get_model(use_ela=use_ela, pretrained=False, device=device)
-        model.load_state_dict(torch.load(args.model_path, map_location=device))
-        model.eval()
-        print(f"✅ Model loaded from: {args.model_path}")
+        try:
+            run_evaluation(
+                model_path=args.model_path,
+                data_dir=args.data_dir,
+                batch_size=args.batch_size,
+                use_ela=use_ela,
+                num_workers=args.num_workers,
+                device=device,
+            )
+        except (ModelLoadError, FileNotFoundError) as exc:
+            print(f"❌ {exc}")
+            sys.exit(1)
 
-        loaders = get_dataloaders(
-            root_dir=args.data_dir,
-            batch_size=args.batch_size,
-            use_ela=use_ela,
-            num_workers=args.num_workers,
-        )
-
-        results = evaluate_model(model, loaders["test"], device)
-
-        plot_confusion_matrix(results["y_true"], results["y_pred"])
-        plot_roc_curve(results["y_true"], results["y_prob"])
-        plot_precision_recall_curve(results["y_true"], results["y_prob"])
-        show_misclassified(model, loaders["test"], device)
-        visualize_gradcam_samples(model, loaders["test"], device)
-
-        print("\n🎉 All evaluation artifacts saved in f:/CV_CP/results/")
+        print("\n🎉 All evaluation artifacts saved in the results directory.")
 
     elif args.mode == "predict":
         if args.image is None:
             print("❌ Error: --image is required for predict mode.")
             print("   Example: python scripts/run.py --mode predict --image photo.jpg")
             sys.exit(1)
+        if not os.path.exists(args.image):
+            print(f"❌ Error: image not found: {args.image}")
+            sys.exit(1)
 
-        from src.predict import DeepfakePredictor
+        from src.predict import DeepfakePredictor, ImageValidationError, ModelLoadError
 
-        predictor = DeepfakePredictor(
-            model_path=args.model_path,
-            use_ela=use_ela,
-            device=device,
-        )
-
-        result = predictor.predict(args.image)
+        try:
+            predictor = DeepfakePredictor(
+                model_path=args.model_path,
+                use_ela=use_ela,
+                device=device,
+            )
+            result = predictor.predict(args.image)
+        except ImageValidationError as exc:
+            print(f"❌ {exc.user_message}")
+            sys.exit(1)
+        except ModelLoadError as exc:
+            print(f"❌ {exc}")
+            sys.exit(1)
+        except RuntimeError as exc:
+            print(f"❌ Prediction failed: {exc}")
+            sys.exit(1)
 
         print("\n" + "=" * 40)
         print("🔍 PREDICTION RESULT")
         print("=" * 40)
-        emoji = "❌" if result["is_fake"] else "✅"
-        print(f"  {emoji}  Label      : {result['label']}")
-        print(f"      Confidence : {result['confidence']}%")
-        print(f"      P(Fake)    : {result['probability']}")
-        print(f"      Time       : {result['inference_time_ms']} ms")
+        print(f"  Result     : {result['category']}")
+        print(f"  Confidence : {result['confidence']}%")
+        print(f"  P(Fake)    : {result['probability']}")
+        print(f"  Time       : {result['inference_time_ms']} ms")
+        print(f"\n  {result['plain_language_explanation']}")
         print("=" * 40)
 
     elif args.mode == "app":
         import subprocess
 
         app_path = Path(__file__).with_name("app.py")
-        print(f"🚀 Launching Gradio app on http://localhost:{args.port}")
-        subprocess.run(
-            [sys.executable, str(app_path), f"--server_port={args.port}"],
-            cwd=str(ROOT),
-            check=False,
-        )
+        print(f"🚀 Launching Gradio app on http://{args.host}:{args.port}")
+        try:
+            subprocess.run(
+                [sys.executable, str(app_path), f"--server_port={args.port}", f"--host={args.host}"],
+                cwd=str(ROOT),
+                check=True,
+            )
+        except subprocess.CalledProcessError as exc:
+            print(f"❌ The web app exited with status {exc.returncode}.")
+            sys.exit(exc.returncode)
+        except KeyboardInterrupt:
+            print("\n👋 Web app stopped.")
 
 
 if __name__ == "__main__":
