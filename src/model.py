@@ -51,19 +51,16 @@ import torch.nn as nn
 from torchvision import models
 from torchvision.models import EfficientNet_B0_Weights
 
-# FR-4: the four categories, in head-output order.
-CATEGORIES = ("Likely Real", "Likely AI-Generated", "Likely Edited", "Result Unclear")
-UNCLEAR_CATEGORY = CATEGORIES[3]
-
-# FR-5 / NFR-6: below this confidence the result is always "Result Unclear".
-CONFIDENCE_THRESHOLD = 0.60
-
-BINARY_HEAD = 1
-MULTICLASS_HEAD = len(CATEGORIES)
-
-
-class ModelLoadError(RuntimeError):
-    """Raised when model weights are missing, corrupted or incompatible."""
+# Categories, the 60 % threshold and head sizes live in a dependency-free
+# module; they are re-exported here for existing imports.
+from src.categories import (  # noqa: F401
+    BINARY_HEAD,
+    CATEGORIES,
+    CONFIDENCE_THRESHOLD,
+    MULTICLASS_HEAD,
+    UNCLEAR_CATEGORY,
+    ModelLoadError,
+)
 
 
 class DeepfakeDetector(nn.Module):
