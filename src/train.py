@@ -26,6 +26,9 @@ import json
 import time
 import argparse
 
+import matplotlib
+matplotlib.use("Agg")  # non-interactive backend, set before pyplot loads
+import matplotlib.pyplot as plt
 import torch
 import torch.nn as nn
 from torch.optim import Adam
@@ -375,9 +378,6 @@ def plot_training_curves(history=None, history_path=None, save_path=None):
             ``<results>/training_curves.png``.
     """
     save_path = save_path or results_path("training_curves.png")
-    import matplotlib
-    matplotlib.use("Agg")  # non-interactive backend
-    import matplotlib.pyplot as plt
 
     if history is None and history_path is not None:
         with open(history_path, encoding="utf-8") as f:

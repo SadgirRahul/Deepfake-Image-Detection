@@ -15,9 +15,14 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import os
+import shlex
+import subprocess
 import sys
 from pathlib import Path
+
+from torch import cuda
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -38,8 +43,6 @@ def print_banner():
 
 def _validated_bind(host, port):
     """Only a hostname of "localhost" or a literal IP address, and a TCP port, reach the app command."""
-    import ipaddress
-
     if not 1 <= int(port) <= 65535:
         sys.exit(f"❌ Invalid port: {port}")
     if host == "localhost":
@@ -93,8 +96,7 @@ def main():
     print_banner()
 
     if args.device == "auto":
-        import torch
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        device = "cuda" if cuda.is_available() else "cpu"
     else:
         device = args.device
 
@@ -180,9 +182,6 @@ def main():
         print("=" * 40)
 
     elif args.mode == "app":
-        import shlex
-        import subprocess
-
         host, port = _validated_bind(args.host, args.port)
         app_path = Path(__file__).with_name("app.py")
         print(f"🚀 Launching Gradio app on http://{host}:{port}")

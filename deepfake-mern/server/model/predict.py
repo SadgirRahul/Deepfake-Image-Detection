@@ -31,6 +31,9 @@ import logging
 import os
 import sys
 
+import cv2
+import numpy as np
+
 
 def _repo_root():
     configured = os.getenv("CVCP_ROOT")
@@ -45,6 +48,19 @@ if ROOT not in sys.path:
 
 # Validation-failure logs (metadata only) go to stderr, which Express forwards.
 logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(name)s %(message)s")
+
+# stdout carries the JSON protocol only, so library start-up chatter goes to stderr.
+with contextlib.redirect_stdout(sys.stderr):
+    from src.predict import DeepfakePredictor, ImageValidationError, ModelLoadError  # noqa: E402
+
+# Failures that can happen while loading the model or settings: missing or
+# corrupt weights, a bad USE_ELA / IMAGE_SIZE value, unreadable files.
+LOAD_ERRORS = (ModelLoadError, ValueError, OSError, RuntimeError)
+
+# Failures that can happen while analysing one image (after validation):
+# decoding or processing errors, file errors, running out of memory.  Anything
+# else crashes the worker, which Express detects, answers with a 500 and restarts.
+ANALYSIS_ERRORS = (RuntimeError, ValueError, OSError, MemoryError, cv2.error)
 
 
 def _parse_bool(value, default=True):
@@ -62,9 +78,6 @@ def _to_base64_png(rgb):
     """Encode an RGB / grayscale uint8 image as base64 PNG ('' if missing)."""
     if rgb is None:
         return ""
-    import cv2
-    import numpy as np
-
     image = np.asarray(rgb)
     if image.ndim == 3 and image.shape[2] == 3:
         image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
@@ -80,8 +93,6 @@ def _serialize(result):
 
 
 def _load_predictor():
-    from src.predict import DeepfakePredictor
-
     with contextlib.redirect_stdout(sys.stderr):
         return DeepfakePredictor(
             model_path=os.getenv("MODEL_PATH") or None,
@@ -93,15 +104,13 @@ def _load_predictor():
 
 def _analyze(predictor, image_path):
     """Return ``(status, body)``: 200 with the result, 400 / 500 with an error."""
-    from src.predict import ImageValidationError
-
     try:
         with contextlib.redirect_stdout(sys.stderr):
             result = predictor.analyze(image_path)
         return 200, _serialize(result)
     except ImageValidationError as exc:
         return 400, {"code": exc.code, "message": exc.user_message}
-    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught - must always answer with JSON
+    except ANALYSIS_ERRORS as exc:
         print(f"analysis failed: {exc!r}", file=sys.stderr)
         return 500, {"code": "ANALYSIS_FAILED", "message": "The image could not be analysed. Please try again."}
 
@@ -114,7 +123,7 @@ def _emit(obj):
 def serve():
     try:
         predictor = _load_predictor()
-    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+    except LOAD_ERRORS as exc:
         _emit({"ready": False, "error": {"code": "MODEL_UNAVAILABLE", "message": str(exc)}})
         sys.exit(1)
 
@@ -143,7 +152,7 @@ def serve():
 def single(image_path):
     try:
         predictor = _load_predictor()
-    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+    except LOAD_ERRORS as exc:
         _emit({"error": {"code": "MODEL_UNAVAILABLE", "message": str(exc)}})
         sys.exit(1)
 

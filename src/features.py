@@ -32,6 +32,12 @@ except ImportError:
 # Helper: Flexible image loading
 # =============================================================================
 
+# FR-1 / FR-9: the same file rules and wording as src/predict.py, so feature
+# extraction never processes a file the app would reject.
+SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024
+UNSUPPORTED_FORMAT_MESSAGE = "Unsupported file format. Please upload JPEG, PNG, or WebP images under 10 MB."
+
 def _load_image(image_input):
     """
     Load an image from a file path or accept a NumPy array directly.
@@ -49,15 +55,20 @@ def _load_image(image_input):
     Raises:
         TypeError: If the input is neither a path nor a NumPy array.
         FileNotFoundError: If the path does not exist.
-        ValueError: If the file or array is empty, corrupted or not a
-            3-channel uint8 image.
+        ValueError: If the file is not a JPEG / PNG / WebP under 10 MB (with
+            the FR-9 message), or the file or array is empty, corrupted or
+            not a 3-channel uint8 image.
     """
     if isinstance(image_input, np.ndarray):
         img = image_input
     elif isinstance(image_input, (str, os.PathLike)):
         path = os.fspath(image_input)
+        if os.path.splitext(path)[1].lower() not in SUPPORTED_EXTENSIONS:
+            raise ValueError(UNSUPPORTED_FORMAT_MESSAGE)
         if not os.path.isfile(path):
             raise FileNotFoundError(f"Image file not found: {path}")
+        if os.path.getsize(path) > MAX_FILE_SIZE_BYTES:
+            raise ValueError(UNSUPPORTED_FORMAT_MESSAGE)
         data = np.fromfile(path, dtype=np.uint8)
         if data.size == 0:
             raise ValueError(f"Image file is empty: {path}")
