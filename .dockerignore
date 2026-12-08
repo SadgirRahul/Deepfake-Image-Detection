@@ -13,3 +13,8 @@ deepfake-mern/server/uploads/*
 .gitignore
 deepfake-mern/server/logs/
 deploy/certs/
+
+# Secrets: never copy into an image
+.env
+**/.env
+!**/.env.example

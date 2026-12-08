@@ -41,6 +41,12 @@ ENV NODE_ENV=production \
     MODEL_PATH=/app/models/best_model.pth \
     UPLOAD_DIR=/app/deepfake-mern/server/uploads
 
+# Run as the image's unprivileged "node" user; it only needs to write uploads and logs.
+RUN mkdir -p uploads logs && chown -R node:node /app/deepfake-mern/server
+USER node
+
 EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 5000) + '/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["npm", "start"]
